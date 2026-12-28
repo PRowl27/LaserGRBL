@@ -39,6 +39,7 @@ Determine the actual requirements and risks involved in porting LaserGRBL to nat
 - Do not treat the existing audit as independently verified.
 - Distinguish observed facts, assumptions and recommendations.
 - Include file paths, evidence and actual command results for technical findings.
+- Do not modify the system except for inside the LaserGRBL git project. Do not attempt to install software locally or get around this limitation in any way.
 
 ## Deliverables
 
