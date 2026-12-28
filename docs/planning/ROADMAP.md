@@ -28,6 +28,9 @@ Port LaserGRBL to native macOS Apple Silicon and Linux, while preserving Windows
 |-------------------------------------|-----------------------------------------------------------------------------------|--------------|
 | 1\. Feasibility                     | Verify source, dependencies, build requirements, emulator and migration strategy. | Not verified |
 | 2\. Backend migration               | Extract reusable core, protocol and parsing; establish tests.                     | Not started  |
+| 02A\.	Establish a portable build and test foundation | New projects build and tests execute on macOS ARM64 | Not started |
+| 02B\.	Migrate existing G-code parsing behavior | Representative existing .nc files parse with regression tests | Not started |
+| 02C\.	Migrate GRBL response parsing and state	| Protocol fixtures pass without hardware | Not started |
 | 3\. Native desktop shell            | Establish cross-platform UI and native ARM64 launch.                              | Not started  |
 | 4\. Serial and GRBL integration     | Simulated transport, controller connection and status.                            | Not started  |
 | 5\. Minimum usable application      | Existing G-code, preview, streaming, pause, stop, origin and jogging.             | Not started  |
