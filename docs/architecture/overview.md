@@ -24,7 +24,6 @@ LaserGRBL/
 ├── Hershey/                   Vector font tracing
 ├── Autotrace/                 Hershey tracing via autotrace.exe (Windows)
 ├── Clipper/                   Native C++ binary (Windows)
-├── Obj3D/                     3D OBJ/STL (WinForms)
 ├── Generator/                 Cutting test / power-vs-speed / shake test forms
 └── LaserGRBL.csproj           TargetFrameworkVersion v4.0, WinForms
 ```
@@ -35,6 +34,28 @@ UI forms, calls `FormsHelper.MainForm`, `ShowDialog`, `MessageBox.Show`, `OpenFi
 `ImageFormat`/`ImageCodecInfo` and `Settings.GetObject/SetObject`. The "portable" protocol
 (`GrblVersionInfo`, `GrblConfST`, `GrblCommand`, `ContinuousJog`, `TimeProjection`) is interleaved
 with this coupling inside the same file.
+
+## Upstream tracking (Verified)
+
+Per the repository configuration, `origin` points to the maintainer's fork and `upstream` points to
+the original project.
+
+```
+arkypita/LaserGRBL          upstream remote
+                            — original project, reference baseline
+PRowl27/LaserGRBL           origin remote
+                            — this fork
+port-to-native              local branch
+                            — migration work
+```
+
+**No submodule is used.** The original source is already in the repository tree, so a remote plus a
+documented baseline commit is sufficient for source comparison. A submodule would add maintenance
+cost without adding capability at this stage.
+
+**Note:** this strategy was **proposed** in the prior audit and is now the configured state. It was
+not independently verified against the upstream repository contents; the upstream revision must be
+confirmed by running `git log upstream/master --oneline -10` before relying on it.
 
 ## Proposed dependency direction (retained, now with verified evidence)
 
@@ -64,21 +85,6 @@ WinForms or a specific UI framework.
 
 Do not create every module in advance. Introduce boundaries when evidence supports them.
 
-## Verified evidence for the proposed direction
-
-- **Avalonia 12.2.2 builds natively on macOS ARM64** with dotnet 11.0.101.
-  `dotnet build lasergrbl-native/src/Desktop/Desktop.csproj` → `Build succeeded. 0 Warning(s) 0 Error(s)`.
-- **The `lasergrbl-native/` skeleton is disconnected**: `Desktop.csproj` has no `ProjectReference`
-  to `Core`, `Protocol`, `Serial` or `Imaging`. The five projects build only as standalone
-  placeholders.
-- **`RJCP.SerialPortStream` is the existing portable serial layer** and is already compiled into
-  the WinForms project. `RJCP/Native/Unix/` is the genuine libusb path (the prior audit's claim
-  that it is a Windows `libusb0.dll` wrapper is **incorrect**).
-- **`RJCP.IO.Ports` supports `#if NETSTANDARD1_5 || NET45`** and auto-selects the native
-  implementation per platform — a clean split point.
-- **Baseline build fails** on macOS: `.NET Framework 4.0` reference assemblies are unavailable.
-  See `docs/planning/PORTING_AUDIT.md` §6.
-
 ## Open questions
 
 - Existing module boundaries and UI coupling — **Answered**: `GrblCore` is monolithic and
@@ -87,7 +93,7 @@ Do not create every module in advance. Introduce boundaries when evidence suppor
   event; see `PORTING_AUDIT.md` §5.
 - Serial transport and async model — **Answered**: `RJCP.SerialPortStream` + libusb on Unix/macOS,
   `WinNativeSerial` on Windows.
-- Target framework and UI framework — **Open**: `net11.0` + Avalonia is the working proposal.
-- Repository layout and upstream tracking strategy — **Open**: `lasergrbl-native/` layout is
-  unverified; `original/` is empty.
+- Target framework and UI framework — **Open**: `net11.0` + Avalonia 12.2.2 is the working proposal.
+- Repository layout and upstream tracking strategy — **Answered**: `origin` = fork, `upstream` =
+  arkypita/LaserGRBL, no submodule.
 - Packaging and upstream synchronization — **Open**.

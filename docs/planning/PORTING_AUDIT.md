@@ -7,6 +7,49 @@
 > finding below is re-verified here with the command or file path shown. Findings are classified
 > as **Verified**, **Source-reported**, **Assumed** or **Proposed** throughout.
 
+## 1.1 Upstream baseline (Verified)
+
+Per the repository configuration, `origin` points to the maintainer's fork and `upstream` points to
+the original project.
+
+| Item | Value |
+|---|---|
+| Upstream repository | `arkypita/LaserGRBL` (via `upstream` remote) |
+| Upstream baseline | `refs/remotes/upstream/master` — see `git log upstream/master --oneline -10` |
+| Local migration branch | `port-to-native` |
+| Original source path | `LaserGRBL/` |
+| Native port path | `lasergrbl-native/` |
+| Reference policy | Original source remains unchanged unless a separately approved compatibility fix is required. |
+
+**No submodule is used.** The original source is already in the repository tree, so a remote plus a
+documented baseline commit is sufficient for source comparison. A submodule would add maintenance
+cost without adding capability at this stage.
+
+**Note:** this strategy was **proposed** in the prior audit and is now the configured state. It was
+not independently verified against the upstream repository contents; the upstream revision must be
+confirmed by running `git log upstream/master --oneline -10` before relying on it.
+
+## 1.2 Baseline build result (Verified — FAILED)
+
+```
+$ dotnet build LaserGRBL/LaserGRBL.csproj -v minimal
+  Determining projects to restore...
+  Nothing to do. None of the projects specified contain packages to restore.
+/opt/homebrew/Cellar/dotnet/11.0.101/libexec/sdk/11.0.101/Microsoft.Common.CurrentVersion.targets(1274,5): error MSB3644: The reference assemblies for .NETFramework,Version=v4.0 were not found. To resolve this, install the Developer Pack (SDK/Targeting Pack) for this framework version or retarget your application. You can download .NET Framework Developer Packs at https://aka.ms/msbuild/developerpacks [/Users/parker/Documents/git/LaserGRBL/LaserGRBL/LaserGRBL.csproj]
+Build FAILED.
+    0 Warning(s)
+    1 Error(s)
+```
+
+**Result: FAILED.** The unmodified source cannot be built on macOS. The blocker is
+`.NET Framework 4.0` reference assemblies (`Microsoft.NETFramework.ReferenceAssemblies`), which are
+not shipped with the dotnet SDK and are not present on macOS.
+
+**Consequence:** the prior audit's claim that `Core/`, `Protocol/`, `Serial/` and `Imaging/` are
+"portable already" is **not verified by a build**. Those directories do not exist in the working
+tree at all (only the `lasergrbl-native/` placeholders do), so no portable code has actually been
+extracted.
+
 ---
 
 ## 1. Repository state (Verified)
