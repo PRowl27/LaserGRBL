@@ -27,7 +27,7 @@
 | 01 — Feasibility | Repository and dependency audit | **Complete** — see `docs/planning/PORTING_AUDIT.md` |
 | 01B — Upstream, framework and architecture decisions | Confirm upstream baseline, select target framework, accept architecture | **Complete** — upstream baseline `1f9337b`, target framework `net11.0`, and `docs/architecture/decisions/0001-incremental-port.md` accepted 2026-12-30 |
 | 02A — Portable build and test foundation | New projects build and tests execute on macOS ARM64 | **Complete** — see `docs/planning/MIGRATION.md` |
-| 02B — G-code parsing and regression tests | Existing `.nc` files parse with regression tests | **Ready to start, not started** — see `docs/planning/phases/02b-gcode-parsing.md` |
+| 02B — G-code parsing and regression tests | Existing `.nc` files parse with regression tests | **Complete** — see `docs/planning/phases/02b-gcode-parsing.md` |
 | 02C — GRBL response parsing | Protocol fixtures pass without hardware | **Pending** |
 | 02D — Protocol state and emulator integration | Controller state and modal information | **Pending** |
 | 03 — Native desktop shell | Application launches natively on the primary target | **Pending** |
@@ -49,7 +49,8 @@ Findings are recorded in `docs/planning/PORTING_AUDIT.md` with evidence. Blocker
   the baseline.
 - Baseline build: fails on macOS as published, because the .NET Framework 4.0 reference assemblies are missing. The
   source compiles with Mono's reference assemblies.
-- Native skeleton: `lasergrbl-native/` builds (Avalonia 12.2.2 on macOS ARM64) but contains no upstream code.
+- Native skeleton: `lasergrbl-native/` builds (Avalonia 12.2.2 on macOS ARM64). At that point it contained no upstream
+  code.
 - Emulator: `Grblv11Emulator` covers part of GRBL 1.1. It has a usable interface for tests but runs only on Windows.
 - Upstream test project: Windows only, with 4 test methods; not referenced from `LaserGRBL.sln`.
 - Hardware: **not connected**; no commands sent to physical GRBL.
@@ -66,8 +67,8 @@ so that the application can be built incrementally without a wholesale rewrite.
   targeting the selected supported framework, create the smallest useful test project referencing
   Core, establish a reproducible build and test command, add one minimal infrastructure test,
   confirm the project builds and the test executes on macOS ARM64.
-- **02B — G-code parsing:** migrate only the parser and necessary data structures. Establish
-  behavioral regression tests. Plan: `docs/planning/phases/02b-gcode-parsing.md`.
+- **02B — G-code parsing (complete):** migrate only the parser and necessary data structures. Establish
+  behavioral regression tests. Plan and results: `docs/planning/phases/02b-gcode-parsing.md`.
 - **02C — GRBL response parsing:** parse `ok`, errors, alarms and status messages.
 - **02D — Protocol state and emulator integration:** track controller state and modal information;
   characterize and integrate the emulator.

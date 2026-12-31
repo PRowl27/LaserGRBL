@@ -1,0 +1,47 @@
+# Recorded from the original LaserGRBL by UpstreamOracle/record.sh. Do not edit.
+count	39
+ticks	303000000
+quadrant	I
+moving	0	36	-0.5	21
+drawing	1	36	10	20
+power	500	600
+n	text	sent	words	flags	modal	X	Y	Z	F	S	offset	ticks	arc
+1	G1 X10 Y20 F1000 S500	G1X10Y20F1000S500\n	G1 S500 X10 Y20 F1000	linear moved	G1	10	20	0	1000	500	-	13420000	-
+2	G1X11Y21F1100	G1X11Y21F1100\n	G1 X11 Y21 F1100	linear moved	G1	11	21	0	1100	500	-	14190000	-
+3	G01 X10.0 Y007	G01X10.0Y007\n	G1 X10.0 Y7	linear moved	G1	10.0	7	0	1100	500	-	21850000	-
+4	G1 X.5 Y-.5	G1X.5Y-.5\n	G1 X0.5 Y-0.5	linear moved	G1	0.5	-0.5	0	1100	500	-	28450000	-
+5	G1 X5. Y+5	G1X5.Y+5\n	G1 X5 Y5	linear moved	G1	5	5	0	1100	500	-	32330000	-
+6	G1 X-0 Y-0.0	G1X-0Y-0.0\n	G1 X0 Y0.0	linear moved	G1	0	0.0	0	1100	500	-	36190000	-
+7	G 1 X 1 2 Y 3	G1X12Y3\n	G1 X12 Y3	linear moved	G1	12	3	0	1100	500	-	42940000	-
+8	G1 X10 Y20	G1X10Y20\n	G1 X10 Y20	linear moved	G1	10	20	0	1100	500	-	52280000	-
+9	G1 X1E3	G1X1E3\n	G1 X1	linear moved	G1	1	20	0	1100	500	-	57190000	-
+10	M03 S0500	M03S0500\n	M3 S500	m3 on burning moved	G1 M3	1	20	0	1100	500	-	57190000	-
+11	M3S600	M3S600\n	M3 S600	m3 on burning moved	G1 M3	1	20	0	1100	600	-	57190000	-
+12	T1 M6	T1M6\n	M6 T1	burning moved	G1 M3	1	20	0	1100	600	-	57190000	-
+13	X10 Y10	X10Y10\n	X10 Y10	linear burning moved	G1 M3	10	10	0	1100	600	-	64530000	-
+14	G1 X11	G1X11\n	G1 X11	linear burning moved	G1 M3	11	10	0	1100	600	-	65080000	-
+15	G1 X9) X12	G1X9)X12\n	G1 X9	linear burning moved	G1 M3	9	10	0	1100	600	-	66170000	-
+16	G1 	G1\n	G1	burning moved	G1 M3	9	10	0	1100	600	-	66170000	-
+17	G1 X14 	G1X14\n	G1 X14	linear burning moved	G1 M3	14	10	0	1100	600	-	68900000	-
+18		\n	-	empty burning moved	G1 M3	14	10	0	1100	600	-	68900000	-
+19		\n	-	empty burning moved	G1 M3	14	10	0	1100	600	-	68900000	-
+20		\n	-	empty burning moved	G1 M3	14	10	0	1100	600	-	68900000	-
+21	N10 G1 X15	N10G1X15\n	G1 X15	linear burning moved	G1 M3	15	10	0	1100	600	-	69450000	-
+22	/G1 X16	/G1X16\n	G1 X16	linear burning moved	G1 M3	16	10	0	1100	600	-	70000000	-
+23	%	%\n	-	burning moved	G1 M3	16	10	0	1100	600	-	70000000	-
+24	G92 X0 Y0	G92X0Y0\n	G92 X0 Y0	wco burning moved	G1 M3	16	10	0	1100	600	16 10 0	70000000	-
+25	G4 P0.5	G4P0.5\n	G4 P0.5	pause burning moved	G1 M3	16	10	0	1100	600	16 10 0	75000000	-
+26	G38.2 Z-10 F50	G38.2Z-10F50\n	G38.2 Z-10 F50	linear burning	G38.2 M3	16	10	-10	50	600	16 10 0	75000000	-
+27	$H	$H\n	-	grbl burning	G38.2 M3	16	10	-10	50	600	16 10 0	75000000	-
+28	$$	$$\n	-	grbl burning	G38.2 M3	16	10	-10	50	600	16 10 0	75000000	-
+29	$110=5000	$110=5000\n	-	grbl eeprom burning	G38.2 M3	16	10	-10	50	600	16 10 0	75000000	-
+30	$110 = 5000	$110 = 5000\n	-	grbl eeprom burning	G38.2 M3	16	10	-10	50	600	16 10 0	75000000	-
+31	$J=G91 X10 F1000	$J=G91 X10 F1000\n	-	grbl burning	G38.2 M3	16	10	-10	50	600	16 10 0	75000000	-
+32	$N0=G21 (KEPT) ; KEPT	$N0=G21 (KEPT) ; KEPT\n	-	grbl burning	G38.2 M3	16	10	-10	50	600	16 10 0	75000000	-
+33	G10 L2 P1 X1 Y1 Z1	G10L2P1X1Y1Z1\n	G10 P1 X1 Y1 Z1	linear burning moved	G38.2 M3	17	11	1	50	600	16 10 0	75000000	-
+34	O100 Q5 X1	O100Q5X1\n	X1	linear burning	G38.2 M3	17	11	1	50	600	16 10 0	75000000	-
+35	G1 X17	G1X17\n	G1 X17	linear burning moved	G1 M3	33	11	1	50	600	16 10 0	267000000	-
+36	G1 X18	G1X18\n	G1 X18	linear burning moved	G1 M3	34	11	1	50	600	16 10 0	279000000	-
+37	G1\tX19\tY1	G1\tX19\tY1\n	G1 X19 Y1	linear burning moved	G1 M3	35	11	1	50	600	16 10 0	291000000	-
+38	G1 X١	G1X١\n	G1	burning moved	G1 M3	35	11	1	50	600	16 10 0	291000000	-
+39	G1 X20 	G1X20\n	G1 X20	linear burning moved	G1 M3	36	11	1	50	600	16 10 0	303000000	-

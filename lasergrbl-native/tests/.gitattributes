@@ -1,0 +1,2 @@
+# Keep the exact bytes. Some G-code fixtures test line endings, and the root .gitattributes would convert them.
+*.nc -text

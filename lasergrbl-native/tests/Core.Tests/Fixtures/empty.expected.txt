@@ -1,0 +1,8 @@
+# Recorded from the original LaserGRBL by UpstreamOracle/record.sh. Do not edit.
+count	0
+ticks	0
+quadrant	Unknown
+moving	0	0	0	0
+drawing	invalid
+power	invalid
+n	text	sent	words	flags	modal	X	Y	Z	F	S	offset	ticks	arc

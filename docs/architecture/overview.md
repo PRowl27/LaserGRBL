@@ -1,12 +1,14 @@
 # Architecture overview
 
-**Status:** re-verified 2026-12-30 after Phase 02A. Evidence is in `docs/planning/PORTING_AUDIT.md`.
+**Status:** updated 2026-12-30 after Phase 02B. Evidence is in `docs/planning/PORTING_AUDIT.md`.
 
 ## Current architecture
 
 The original application is a single WinForms project on .NET Framework 4.0. The native port is a separate
-solution, `lasergrbl-native/lasergrbl-native.slnx`, with a `Core` project, a test project that references it,
-and empty projects for the other modules. No upstream code has been migrated yet.
+solution, `lasergrbl-native/lasergrbl-native.slnx`. Its `Core` project contains the G-code parser and file analysis,
+migrated from the original in Phase 02B. The projects for the other modules are still empty.
+
+The original:
 
 ```
 LaserGRBL/
@@ -33,7 +35,19 @@ LaserGRBL/
 ```
 
 **Key structural fact:** `GrblCore` is not a portable core. Its constructor takes three WinForms objects, and it
-opens dialogs directly. The G-code parser, by contrast, is mostly free of UI code and is migrated first.
+opens dialogs directly. The G-code parser, by contrast, is mostly free of UI code and was migrated first.
+
+### Migrated code in `lasergrbl-native/src/Core/GCode/`
+
+| Type | Purpose |
+|---|---|
+| `GrblCommand` | One line of G-code: its words, and the text to send |
+| `GrblCommand.StatePositionBuilder` | Modal state, position, arcs and time, updated command by command |
+| `GrblFile` | A program: its commands, total time and ranges |
+| `ProgramRange` | The areas moved over and drawn, and the power range |
+
+Type and member names, and the layout of the files, match the original so that upstream changes stay easy to compare.
+Values that the original reads from application settings are parameters here.
 
 ## Upstream tracking
 

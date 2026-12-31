@@ -1,7 +1,7 @@
 # Porting audit — Phase 01 (feasibility)
 
 **Status:** complete. Re-verified 2026-12-30 against the source at upstream commit `1f9337b`, on macOS 27.2
-(Apple Silicon) with .NET SDK 11.0.101 and Mono 6.14.1.
+(Apple Silicon) with .NET SDK 11.0.101 and Mono 6.14.1. Sections 1, 2, 5, 8 and 12 were updated after Phase 02B.
 
 **Scope:** `LaserGRBL/`. No hardware connected. No commands sent to physical GRBL.
 
@@ -18,7 +18,7 @@ replaces a wrong statement in earlier versions of this file.
 | Migration branch | `port-to-native` |
 | Original source | `LaserGRBL/`, `LaserGRBL.Tests/` and `LaserGRBL.sln` are identical to the baseline |
 | Native port | `lasergrbl-native/` |
-| `.cs` files | 751 in `LaserGRBL/`, 1 in `LaserGRBL.Tests/`, 10 in `lasergrbl-native/` |
+| `.cs` files | 751 in `LaserGRBL/`, 1 in `LaserGRBL.Tests/`, 18 in `lasergrbl-native/` |
 
 To check that the original source is still untouched (no output means identical):
 
@@ -36,10 +36,10 @@ that Git does not track, and nothing uses them.
 |---|---|---|
 | `LaserGRBL/LaserGRBL.csproj` | .NET Framework 4.0, WinForms | See §6 |
 | `LaserGRBL.Tests/LaserGRBL.Tests.csproj` | `netcoreapp3.1`, WinForms | Not in `LaserGRBL.sln`. Cannot build here. |
-| `lasergrbl-native/src/Core` | `net11.0` | Foundation marker only |
+| `lasergrbl-native/src/Core` | `net11.0` | G-code parser and file analysis, migrated in Phase 02B |
 | `lasergrbl-native/src/Protocol`, `Serial`, `Imaging` | `net11.0` | Empty templates |
 | `lasergrbl-native/src/Desktop` | `net11.0`, Avalonia 12.2.2 | Template window. Builds; launch not tested. |
-| `lasergrbl-native/tests/Core.Tests` | `net11.0`, xUnit 2.9.2 | 1 infrastructure test |
+| `lasergrbl-native/tests/Core.Tests` | `net11.0`, xUnit 2.9.2 | Comparison with the original, known defects and file loading |
 
 **Corrected:** `LaserGRBL.Tests` is not a placeholder. It has four real test methods for the SVG curve
 flattening code (`SvgConverter/BezierToolsTests.cs`), which will be reusable when SVG import is migrated.
@@ -139,8 +139,8 @@ switches for random errors and missing `ok` replies are constants set to `false`
 therefore says nothing about error handling.
 
 **Corrected:** it does not run outside Windows as it stands. It depends on `Tools.HiResTimer` (`kernel32.dll`),
-`Tools.Serializer` (`BinaryFormatter`), `Tools.ThreadObject` (WinForms), `GrblCore.DataPath`, and on
-`StatePositionBuilder` and `GrblConfST`, which Phase 02B covers.
+`Tools.Serializer` (`BinaryFormatter`), `Tools.ThreadObject` (WinForms), `GrblCore.DataPath`,
+`StatePositionBuilder` (migrated in Phase 02B) and `GrblConfST` (not migrated yet).
 
 `GrblEmulator/WebsocketEmulator.cs` serves the emulator at `ws://127.0.0.1:81`.
 
@@ -172,8 +172,8 @@ therefore says nothing about error handling.
 
 | Component | Files | Portable? |
 |---|---|---|
-| G-code parser and state | `GrblCommand.cs`, `StateBuilder.cs` | Yes. Both compile unmodified on `net11.0` once seven types are stubbed; see the Phase 02B plan. |
-| G-code file analysis | `GrblFile.cs` | Partly. Loading, analysis and ranges are portable. Drawing and image conversion are not. |
+| G-code parser and state | `GrblCommand.cs`, `StateBuilder.cs` | Yes. Migrated in Phase 02B, except for controller responses and preview code. |
+| G-code file analysis | `GrblFile.cs` | Partly. Loading, analysis and ranges were migrated in Phase 02B. Drawing and image conversion are not portable. |
 | Controller configuration | `GrblConfST`, `GrblVersionInfo` in `Core/GrblCore.cs` | Yes, once separated from the error-code tables. |
 | Hershey font | `Hershey/Hershey.cs` | Yes. It imports no WinForms or `System.Drawing`. |
 | JSON parser | `Tools/Json.cs` | Yes. It uses reflection, not `DataContract`. .NET's built-in `System.Text.Json` is an alternative. |
@@ -213,11 +213,14 @@ which stands in for .NET Framework. **Assumed:** .NET Framework on Windows gives
 |---|---|---|---|
 | `TimeSpan.FromMinutes(double)` | Rounds to 1 ms | Keeps 100 ns | Job time estimates. 1000 moves of 0.085 mm at F3000 take 1.7 s; the original reports 2.0 s. |
 | `(decimal)double` | Rounds to 15 digits | Exact, up to 29 digits | Arc ranges and lengths. New in .NET 11. |
+| `Math.Round(double, digits)` | Multiplies, rounds and divides, which can change the last digit | Exact | Quadrant of arcs that start or end exactly at X0 or Y0, so the port rounds the old way there (`Round14`). Upstream also formats raster G-code with it. New in .NET 11. |
+| `(double)decimal` | Last digit can be off when the number has more than 15 digits | Nearest `double` | Arcs at coordinates with that many digits, which is not realistic. Up to 11 digits, 300,000 random numbers gave the same result. |
 | `double.ToString()` | 15 digits | Shortest exact form | Generated G-code text. `0.1 + 0.2` gives `0.3` and `0.30000000000000004`. |
+| `ToUpper()` on letters outside ASCII | `µ` stays `µ` | `µ` becomes `Μ` | Nothing in valid G-code, where such letters appear only in comments. |
 
-.NET 11 also changed `Math.Round(double, digits)`, which upstream uses to format raster G-code. Microsoft lists
-both .NET 11 changes at <https://learn.microsoft.com/en-us/dotnet/core/compatibility/11>, and shows how to
-reproduce the old `decimal` rounding.
+Microsoft lists both changes that are new in .NET 11 at
+<https://learn.microsoft.com/en-us/dotnet/core/compatibility/11>, and shows how to reproduce the old `decimal`
+rounding.
 
 Comparisons against the original must allow for these. They matter most in the phases that generate G-code.
 

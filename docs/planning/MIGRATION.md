@@ -1,14 +1,25 @@
 # Migration log
 
-**Status:** Phases 01 and 02A complete. Phase 02B ready to start, not started.
+**Status:** Phases 01, 02A and 02B complete. Phase 02C not planned yet.
 
 ## Handoff
 
-- **Next action:** Phase 02B — G-code parsing and regression tests, when the project owner asks for it. The plan is
-  in `docs/planning/phases/02b-gcode-parsing.md`, and its decisions have been made.
-- **Blockers for 02B:** none. Risks for later phases are in `docs/planning/RISKS.md`.
-- No upstream code has been migrated. No hardware has been connected, and no commands have been sent to a physical
-  GRBL controller.
+- **Next action:** write a plan for Phase 02C — GRBL response parsing, when the project owner asks for it.
+- **Decision needed before Phase 05:** which of the original's parsing defects to fix. D1, D2, D11 and D12 can make the
+  frame smaller than the area that the laser burns. See `docs/planning/phases/02b-gcode-parsing.md`.
+- **Migrated so far:** the G-code parser and file analysis.
+- No hardware has been connected, and no commands have been sent to a physical GRBL controller.
+
+### Left out of the migrated files
+
+| Upstream code | Needed by |
+|---|---|
+| `GrblCommand`: `SetResult`, `Status`, `GetResult`, `GetToolTip`, `SetSending` | 02C |
+| `GrblMessage` and the error, alarm and setting descriptions (`CSVD`) | 02C |
+| `GrblConfST`, which supplies the maximum rate. It limits the rate to 1–2,000,000 mm/min. Its fallback for unusual values reads numbers in the system language (`Core/GrblCore.cs:3864`). | 02C |
+| `GrblFile`: loading thread, events, `InUse`, drawing, and the constructor that takes a range | 05 |
+| `GrblCommand`: colors, icons, log text and the link to the 3D preview; `GetCurrentAlpha`; `RulerStepCalculator` | 05 |
+| `GrblFile`: saving, raster and SVG conversion, and test patterns | 06 |
 
 ## Verification summary
 
@@ -18,7 +29,8 @@ Checked 2026-12-30 on macOS 27.2, Apple Silicon. Commands are in `docs/developme
 |---|---|
 | Upstream source | `LaserGRBL/`, `LaserGRBL.Tests/` and `LaserGRBL.sln` are identical to `upstream/master` (`1f9337b`) |
 | Solution build | **Passed**: six projects, 0 warnings, 0 errors |
-| Tests | **1 passed**, 0 failed |
+| Tests | **130 passed**, 0 failed, 0 skipped |
+| Port compared with the original | **Same results** on all 33 cases in three languages, except for the approved fix for D4 |
 | Upstream build, as published | **Failed**: MSB3644, no .NET Framework 4.0 reference assemblies |
 | Upstream build, with Mono's reference assemblies | **Passed**. Gives a library to compare against, not a working application. |
 | Desktop application launch | Not tested |
@@ -29,6 +41,27 @@ Checked 2026-12-30 on macOS 27.2, Apple Silicon. Commands are in `docs/developme
 ## Log
 
 Newest first. Each entry gives the objective, files changed, results and decisions.
+
+### 2026-12-30 — Phase 02B: G-code parsing and regression tests (complete)
+
+- **Objective:** move the original's G-code parser, modal state and file analysis into `Core`, and prove that they give
+  the same results.
+- **Migrated** into `lasergrbl-native/src/Core/GCode/`: `GrblCommand.cs`, `StateBuilder.cs`, `GrblFile.cs` (loading,
+  analysis and ranges) and `MathHelper.cs`. Each file names its upstream source and what changed.
+- **Tests added** in `lasergrbl-native/tests/Core.Tests/`: a comparison with recorded results of the original, one test
+  per known defect, and tests of the file loader. `lasergrbl-native/tests/UpstreamOracle/record.sh` makes the
+  recordings; see `docs/development/building.md`.
+- **Removed:** the Phase 02A placeholders `Foundation.cs`, `Class1.cs` (in `Core`) and `FoundationTests.cs`.
+- **Dependencies added:** none.
+- **Differences from the original:**
+  - **Approved fix, D4:** upper-casing no longer depends on the system language. The original sends `İ` instead of `I`
+    on Turkish systems.
+  - Times are not rounded to a millisecond per command, as accepted earlier.
+  - A file that cannot be read gives an error. The original only logs it and keeps the lines read so far.
+  - The maximum rate and the PWM setting are passed in instead of read from application settings.
+- **Found:** two more defects of the original, D11 and D12. They are ported unchanged, with tests, like the others.
+- **Results:** all acceptance criteria are met on macOS ARM64. Linux and Windows were not tested. Details are in
+  `docs/planning/phases/02b-gcode-parsing.md`.
 
 ### 2026-12-30 — Review after Phase 02A
 

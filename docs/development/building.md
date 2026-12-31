@@ -8,7 +8,7 @@ below was run on that machine. Linux and Windows have not been tried.
 | Tool | Version | Needed for |
 |---|---|---|
 | .NET SDK (Homebrew) | 11.0.101, runtime 11.0.1 | Building and testing the port |
-| Mono (Homebrew) | 6.14.1 | Only for the upstream baseline build below |
+| Mono (Homebrew) | 6.14.1 | Only for recording the original's results, see below |
 
 `libusb` 1.0.30, `potrace` 1.16 and `libart` 2.3.21 are also installed through Homebrew. Nothing in the
 source uses them (see `docs/planning/PORTING_AUDIT.md` §3), and no other installed package depends on
@@ -32,7 +32,7 @@ dotnet test lasergrbl-native/tests/Core.Tests/Core.Tests.csproj --list-tests
 dotnet --info
 ```
 
-Last result: build succeeded for all six projects with 0 warnings and 0 errors; 1 test passed, 0 failed.
+Last result: build succeeded for all six projects with 0 warnings and 0 errors; 130 tests passed, 0 failed.
 
 **Exit codes are reliable.** `dotnet build` returns 1 when a build fails. Piping it (for example into
 `tail`) returns the exit code of the last command in the pipe instead, so run `set -o pipefail` first or do
@@ -58,53 +58,38 @@ The .NET SDK does not ship .NET Framework 4.0 reference assemblies.
 
 ### With Mono's reference assemblies: compiles
 
-All 751 upstream C# files compile unmodified when the build uses the reference assemblies that ship with
-Mono. This gives us the original parser to compare against (see
-`docs/planning/phases/02b-gcode-parsing.md`). The build works on a copy, so `LaserGRBL/` is not touched.
+All 751 upstream C# files compile unmodified when the build uses the reference assemblies that ship with Mono. This
+gives us the original parser to compare the port with.
+
+## Comparing the port with the original
+
+The tests compare the port with recorded results of the original, so running them needs only the .NET SDK. Record again
+after adding or changing a fixture, which needs Mono too:
 
 ```bash
-ORACLE=$(mktemp -d)
-rsync -a --exclude obj --exclude bin LaserGRBL/ "$ORACLE/LaserGRBL/"
-
-cat > "$ORACLE/shim.cs" <<'EOF'
-namespace System.Diagnostics.Eventing.Reader { internal static class Shim { } }
-EOF
-
-cat > "$ORACLE/oracle.targets" <<'EOF'
-<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
-  <ItemGroup>
-    <Compile Include="$(MSBuildThisFileDirectory)shim.cs" />
-  </ItemGroup>
-  <Target Name="StripResx" BeforeTargets="SplitResourcesByCulture;AssignTargetPaths">
-    <ItemGroup>
-      <EmbeddedResource Remove="@(EmbeddedResource)" Condition="'%(Extension)' == '.resx'" />
-    </ItemGroup>
-  </Target>
-</Project>
-EOF
-
-dotnet build "$ORACLE/LaserGRBL/LaserGRBL.csproj" -nologo -p:Configuration=Release \
-  -p:FrameworkPathOverride="$(brew --prefix mono)/lib/mono/4.0-api" \
-  -p:CustomBeforeMicrosoftCommonTargets="$ORACLE/oracle.targets" \
-  -p:RunPostBuildEvent=Never
-
-ls -l "$ORACLE/LaserGRBL/bin/Release/LaserGRBL.exe"
+lasergrbl-native/tests/UpstreamOracle/record.sh
 ```
 
-The two extra files work around gaps in the environment, not in the source:
+The script builds the original in a temporary folder from the baseline commit, runs it on every fixture and writes the
+`*.expected.txt` files in `lasergrbl-native/tests/Core.Tests/Fixtures/`. It does not use or change `LaserGRBL/`, and it
+never opens a connection to a machine. It finds Mono through Homebrew. Elsewhere, set `MONO_LIB` to Mono's `lib/mono`
+folder.
 
-- `shim.cs`: `PreviewForm.cs` has an unused `using System.Diagnostics.Eventing.Reader;` and Mono does not
-  provide that namespace.
-- `oracle.targets`: form resources contain images that need `libgdiplus` to process, which is not
-  installed. The CSV resources are kept.
+Two files adapt the build to Mono:
 
-**This is a library to test against, not a working application.** Its windows cannot open because their
-resources are missing. When calling it from a test driver under Mono:
+- `Shim.cs`: `PreviewForm.cs` has an unused `using System.Diagnostics.Eventing.Reader;` and Mono does not provide that
+  namespace.
+- `Oracle.targets`: form resources contain images that need `libgdiplus` to process, which is not installed. The CSV
+  resources are kept.
 
-- Redirect `HOME` and `XDG_CONFIG_HOME` to a temporary directory. `Settings` creates a `LaserGRBL` folder
-  in the user's configuration directory.
-- `GrblFile.LoadFile` does not work outside Windows, because it times itself with `Tools.HiResTimer`, which
-  calls `Kernel32.dll`. Fill `GrblFile.Commands` directly and invoke the private `Analyze()` by reflection.
+**The result is a library to test against, not a working application.** Its windows cannot open because their resources
+are missing. When calling it from other code under Mono:
+
+- Redirect `HOME` and `XDG_CONFIG_HOME` to a temporary directory. `Settings` creates a `LaserGRBL` folder in the user's
+  configuration directory.
+- `GrblFile.LoadFile` does not work outside Windows, because it times itself with `Tools.HiResTimer`, which calls
+  `Kernel32.dll`. Fill `GrblFile.Commands` directly and invoke the private `Analyze()` by reflection.
+- `GrblCore.Configuration` ignores an empty configuration and keeps the previous one. Always set the values you need.
 - Do not open a COM wrapper from it.
 
 ## Framework policy

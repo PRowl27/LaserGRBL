@@ -11,9 +11,21 @@ Automated work must use mocks or a confirmed emulator endpoint. Physical hardwar
 1.  Unit tests: parsers, state transitions, calculations and transformations.
 2.  Protocol tests: responses, acknowledgments, buffering, error handling, status and connection lifecycle.
 3.  Emulator integration: simulated controller communication, pause/resume/stop and recovery where supported.
-4.  Regression tests: representative existing G-code and image processing outputs, compared with the results of the original code. `docs/development/building.md` explains how to build the original for this.
+4.  Regression tests: representative existing G-code and image processing outputs, compared with the results of the original code. See below.
 5.  Platform tests: native builds and runtime checks on supported platforms.
 6.  Hardware validation: separate human-controlled activity.
+
+## Comparing with the original
+
+`Core.Tests` runs the port on G-code fixtures and compares the results with recordings of the original LaserGRBL. The rules for comparing numbers are in `docs/planning/phases/02b-gcode-parsing.md`.
+
+To add a case:
+
+1.  Add a `.nc` file to `lasergrbl-native/tests/Core.Tests/Fixtures/` and a line to the list in `ParserReport.cs`.
+2.  Run `lasergrbl-native/tests/UpstreamOracle/record.sh` and read the new recording. It shows what the original does, which is not always right.
+3.  Run the tests.
+
+`KnownDefectTests.cs` has a test for each known defect of the original. The port keeps those defects on purpose, so these tests assert wrong results. Do not fix a defect without the project owner's approval.
 
 ## Platform matrix
 

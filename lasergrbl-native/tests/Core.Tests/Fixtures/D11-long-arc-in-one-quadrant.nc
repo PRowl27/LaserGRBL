@@ -1,0 +1,24 @@
+G1 F600
+M3 S100
+G0 X24 Y33
+G2 X23 Y34 I-4 J-3
+G0 X23 Y34
+G3 X24 Y33 I-3 J-4
+G0 X17 Y34
+G2 X16 Y33 I3 J-4
+G0 X16 Y33
+G3 X17 Y34 I4 J-3
+G0 X16 Y27
+G2 X17 Y26 I4 J3
+G0 X17 Y26
+G3 X16 Y27 I3 J4
+G0 X23 Y26
+G2 X24 Y27 I-3 J4
+G0 X24 Y27
+G3 X23 Y26 I-4 J3
+; The same 270 degree arc twice. Only the second start angle and end angle fall in one quadrant, because of rounding.
+G0 X20 Y10.1
+G2 X25.6 Y15.7 J5.6
+G0 X20 Y16.1
+G2 X25.6 Y21.7 J5.6
+M5

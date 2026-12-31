@@ -1,6 +1,6 @@
 # Risk register
 
-**Status:** re-verified 2026-12-30, after Phase 02A. Evidence for each finding is in `PORTING_AUDIT.md` at the
+**Status:** updated 2026-12-30, after Phase 02B. Evidence for each finding is in `PORTING_AUDIT.md` at the
 section shown.
 
 Mitigations are proposals, not accepted decisions. Do not install or upgrade anything only because it is named
@@ -11,9 +11,9 @@ preview rendering stay off the critical path.
 
 | Risk | Evidence | Proposed mitigation | Needed by |
 |---|---|---|---|
-| **The parser misreads some valid G-code, and its results move the machine.** Framing buttons use the parsed range, resume-from-line moves to the parsed position, and two defects change the text that is sent. | `phases/02b-gcode-parsing.md` | Port the behavior as it is, with a test for each known defect. Fix defects only as approved, separate changes. Accepted 2026-12-30. | 02B; the remaining fixes must be decided before 05 |
-| **Numbers differ between .NET Framework and .NET 11** | §12 | Compare against the original with defined tolerances. | 02B, then every phase that generates G-code |
-| **Only one real G-code sample** | `sample_gcode/sailfish_point.nc`, a raster job | Write synthetic fixtures for the rest. Add a real vector job with arcs when one is available. | 02B |
+| **The parser misreads some valid G-code, and its results move the machine.** Framing buttons use the parsed range, and resume-from-line moves to the parsed position. Defects D1, D2, D11 and D12 can make the frame smaller than the area that the laser burns. D5 drops moves from the text that is sent. | `phases/02b-gcode-parsing.md` | The port behaves like the original, with a test for each known defect. Only D4 is fixed. Fix the others only as approved, separate changes. | The fixes must be decided before 05 |
+| **Numbers differ between .NET Framework and .NET 11** | §12 | Compare against the original with defined tolerances, as Phase 02B does. | Every phase that generates G-code |
+| **Only one real G-code sample** | `sample_gcode/sailfish_point.nc`, a raster job | Phase 02B covers the rest with synthetic fixtures. Add a real vector job with arcs when one is available. | 05 |
 | **The emulator does not run outside Windows and covers only part of GRBL 1.1** | §5 | Replace its Windows dependencies in 02D. Do not treat a passing emulator test as proof of error handling. | 02D |
 | **No USB serial implementation works on macOS** | §4 | Choose between `System.IO.Ports` and `SerialPortStream` with `libnserial`. | 04 |
 | **`BinaryFormatter` was removed from .NET** | §3 | Choose a new format for settings and projects. | First phase that saves anything |

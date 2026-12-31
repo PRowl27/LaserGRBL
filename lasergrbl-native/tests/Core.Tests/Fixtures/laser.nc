@@ -1,0 +1,21 @@
+G0 X1
+M3
+G0 X-1
+M3 S100
+G0 X2
+G1 X3 F600
+G1 X20 S0
+G0 X-20
+G1 X4 S50
+M4
+G0 X30
+G1 X5
+M5
+G1 X-30
+M3
+G0 Y-5
+M5
+G0 X0 Y0
+; an arc with the laser off
+G2 X0 Y0 I50
+G0 X1

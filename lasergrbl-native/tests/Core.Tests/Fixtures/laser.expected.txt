@@ -1,0 +1,29 @@
+# Recorded from the original LaserGRBL by UpstreamOracle/record.sh. Do not edit.
+count	21
+ticks	432420000
+quadrant	Mix
+moving	-30	100	-50	50
+drawing	-30	5	-5	0
+power	0	100
+n	text	sent	words	flags	modal	X	Y	Z	F	S	offset	ticks	arc
+1	G0 X1	G0X1\n	G0 X1	linear moved	G0	1	0	0	0	0	-	150000	-
+2	M3	M3\n	M3	m3 on moved	G0 M3	1	0	0	0	0	-	150000	-
+3	G0 X-1	G0X-1\n	G0 X-1	linear moved	G0 M3	-1	0	0	0	0	-	450000	-
+4	M3 S100	M3S100\n	M3 S100	m3 on burning moved	G0 M3	-1	0	0	0	100	-	450000	-
+5	G0 X2	G0X2\n	G0 X2	linear burning moved	G0 M3	2	0	0	0	100	-	900000	-
+6	G1 X3 F600	G1X3F600\n	G1 X3 F600	linear burning moved	G1 M3	3	0	0	600	100	-	1900000	-
+7	G1 X20 S0	G1X20S0\n	G1 S0 X20	linear moved	G1 M3	20	0	0	600	0	-	18900000	-
+8	G0 X-20	G0X-20\n	G0 X-20	linear moved	G0 M3	-20	0	0	600	0	-	24900000	-
+9	G1 X4 S50	G1X4S50\n	G1 S50 X4	linear burning moved	G1 M3	4	0	0	600	50	-	48900000	-
+10	M4	M4\n	M4	m4 on burning moved	G1 M4	4	0	0	600	50	-	48900000	-
+11	G0 X30	G0X30\n	G0 X30	linear moved	G0 M4	30	0	0	600	50	-	52800000	-
+12	G1 X5	G1X5\n	G1 X5	linear burning moved	G1 M4	5	0	0	600	50	-	77800000	-
+13	M5	M5\n	M5	off moved	G1 M5	5	0	0	600	50	-	77800000	-
+14	G1 X-30	G1X-30\n	G1 X-30	linear moved	G1 M5	-30	0	0	600	50	-	112800000	-
+15	M3	M3\n	M3	m3 on burning moved	G1 M3	-30	0	0	600	50	-	112800000	-
+16	G0 Y-5	G0Y-5\n	G0 Y-5	linear burning moved	G0 M3	-30	-5	0	600	50	-	113550000	-
+17	M5	M5\n	M5	off moved	G0 M5	-30	-5	0	600	50	-	113550000	-
+18	G0 X0 Y0	G0X0Y0\n	G0 X0 Y0	linear moved	G0 M5	0	0	0	600	50	-	118110000	-
+19		\n	-	empty moved	G0 M5	0	0	0	600	50	-	118110000	-
+20	G2 X0 Y0 I50	G2X0Y0I50\n	G2 X0 Y0 I50	arc cw moved	G2 M5	0	0	0	600	50	-	432270000	50 0 50 3.1415926535897931 3.1415926535897931 -6.2831853071795862 0 -50 100 100 0 -50 100 100 -314.15926535897933
+21	G0 X1	G0X1\n	G0 X1	linear moved	G0 M5	1	0	0	600	50	-	432420000	-

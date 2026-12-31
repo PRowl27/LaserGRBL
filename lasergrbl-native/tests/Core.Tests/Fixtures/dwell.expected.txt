@@ -1,0 +1,16 @@
+# Recorded from the original LaserGRBL by UpstreamOracle/record.sh. Do not edit.
+count	8
+ticks	47500000
+quadrant	I
+moving	0	10	0	0
+drawing	0	10	0	0
+power	0	500
+n	text	sent	words	flags	modal	X	Y	Z	F	S	offset	ticks	arc
+1	G4 P0.5	G4P0.5\n	G4 P0.5	pause	G0	0	0	0	0	0	-	5000000	-
+2	G4 S2	G4S2\n	G4 S2	pause	G0	0	0	0	0	2	-	25000000	-
+3	G4	G4\n	G4	pause	G0	0	0	0	0	2	-	25000000	-
+4	G4 P0.25 S3	G4P0.25S3\n	G4 S3 P0.25	pause	G0	0	0	0	0	3	-	27500000	-
+5	G4 P0.0001	G4P0.0001\n	G4 P0.0001	pause	G0	0	0	0	0	3	-	27500000	-
+6	M3 S500	M3S500\n	M3 S500	m3 on burning	G0 M3	0	0	0	0	500	-	27500000	-
+7	G4 P1	G4P1\n	G4 P1	pause burning	G0 M3	0	0	0	0	500	-	37500000	-
+8	G1 X10 F600	G1X10F600\n	G1 X10 F600	linear burning moved	G1 M3	10	0	0	600	500	-	47500000	-

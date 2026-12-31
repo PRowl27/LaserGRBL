@@ -1,0 +1,13 @@
+# Recorded from the original LaserGRBL by UpstreamOracle/record.sh. Do not edit.
+count	5
+ticks	42000000
+quadrant	I
+moving	0	70	0	0
+drawing	60	70	0	0
+power	0	500
+n	text	sent	words	flags	modal	X	Y	Z	F	S	offset	ticks	arc
+1	G90 G0 X50 Y50	G90G0X50Y50\n	G90	abs	G0 G90	0	0	0	0	0	-	0	-
+2	G1 X60 F1000	G1X60F1000\n	G1 X60 F1000	linear moved	G1 G90	60	0	0	1000	0	-	36000000	-
+3	M3 S500 M8	M3S500M8\n	M3 S500	m3 on burning moved	G1 G90 M3	60	0	0	1000	500	-	36000000	-
+4	G53 G0 X10	G53G0X10\n	G53	burning moved	G1 G90 M3	60	0	0	1000	500	-	36000000	-
+5	G1 X70	G1X70\n	G1 X70	linear burning moved	G1 G90 M3	70	0	0	1000	500	-	42000000	-

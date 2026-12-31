@@ -1,0 +1,12 @@
+<!-- Added to the build of the original LaserGRBL by record.sh. It adapts the build to Mono, not the source. -->
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)Shim.cs" />
+  </ItemGroup>
+  <!-- Form resources contain images that need libgdiplus to process. The parser does not use them. -->
+  <Target Name="StripResx" BeforeTargets="SplitResourcesByCulture;AssignTargetPaths">
+    <ItemGroup>
+      <EmbeddedResource Remove="@(EmbeddedResource)" Condition="'%(Extension)' == '.resx'" />
+    </ItemGroup>
+  </Target>
+</Project>

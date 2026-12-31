@@ -1,6 +1,6 @@
 # Phase 02B — G-code parsing and regression tests
 
-**Status:** ready to start, not started.
+**Status:** complete, 2026-12-30. See [Results](#results).
 
 ## Objective
 
@@ -18,6 +18,9 @@ Accepted by the project owner on 2026-12-30.
 | Migration approach | Incremental; see `docs/architecture/decisions/0001-incremental-port.md`. |
 | Time estimates | Accept the more precise .NET 11 values. The original rounds every command to a whole millisecond, which made the total 18% too high in a test of 1000 raster-sized moves. |
 | Real G-code samples | `sample_gcode/sailfish_point.nc`, supplied by the project owner. Synthetic fixtures cover the rest. |
+
+D11 and D12 were found during the phase, after these decisions. They are ported unchanged like the others, until the
+project owner decides.
 
 ## Scope
 
@@ -71,6 +74,7 @@ From running the original code under Mono and reading its source.
 - The power range includes the 0 that applies before the first `S`. It is not valid when every command has the
   same value.
 - A `G1` move with no feed rate takes zero time.
+- Time counts only X and Y distance, at constant speed. Z moves and acceleration are ignored.
 - Words are parsed on demand and then released (`BuildHelper`, `DeleteHelper`). Keep this, because raster files
   can be very large.
 
@@ -91,9 +95,13 @@ repository. GRBL itself was not run.
 | D8 | `G92.1` | Ignored, so the `G92` offset stays | Clears the offset | Later positions wrong |
 | D9 | `X`, `X--5`, `X1.2.3`, `X1 X2` | Parsing stops silently; earlier words are kept | Rejects the line | The preview shows a job that the machine will refuse |
 | D10 | `X1,5`, `X5-`, `X10*71` | Reads 15, -5 and 1071 | Rejects the line | As D9 |
+| D11 | `G2 X23 Y34 I-4 J-3` from X24 Y33, almost a full circle | Range of the short arc: 1 × 1 mm | 10 × 10 mm | Range too small. Happens when an arc over 270° ends in the quadrant where it starts, and with some exact 270° arcs because of rounding. |
+| D12 | `M4 S100`, `G0 X10`, `G1 X60 F600` | Drawing range X60 to X60 | Draws from X10 to X60 | Range too small. The start of a cut is not counted if the laser was off before it. |
 
 Only D4 and D5 change what is sent to the controller. The others make the application wrong about the job, which
 matters because framing and resume move the machine to positions that the parser calculated.
+
+**D1, D2, D11 and D12 can make the frame smaller than the area that the laser burns.** Decide these first.
 
 ## Tasks
 
@@ -133,18 +141,45 @@ supplied, and again with that line restored in memory. Results from the original
 - Values that pass through `double` (arc ranges and lengths): within 1e-9 mm. .NET 11 no longer rounds these to 15
   digits.
 - Time: within 0.5 ms per timed command, because the original rounds each one.
+- Mono stands in for .NET Framework. The two may upper-case letters outside ASCII differently, so fixtures use such
+  letters only in comments.
 - **Do not pass `decimal` test data as `double` literals.** On .NET 11, `[InlineData(0.1)]` with a `decimal`
   parameter gives `0.1000000000000000055511151231`. Use strings or `TheoryData<decimal>`.
 
 ## Acceptance criteria
 
-- [ ] `dotnet build` and `dotnet test` on the solution succeed on macOS ARM64 with no warnings.
-- [ ] `Core` has no package references and does not use WinForms, WindowsBase or `System.Drawing.Common`.
-- [ ] Every fixture matches the original's results within the rules above, except for approved fixes.
-- [ ] Every defect in the table has a test, and every approved fix is recorded in `docs/planning/MIGRATION.md`.
-- [ ] The tests also pass with the current culture set to `tr-TR` and to `it-IT`.
-- [ ] `LaserGRBL/` is still identical to the baseline.
-- [ ] Linux and Windows are reported as not tested unless the tests were run there.
+- [x] `dotnet build` and `dotnet test` on the solution succeed on macOS ARM64 with no warnings.
+- [x] `Core` has no package references and does not use WinForms, WindowsBase or `System.Drawing.Common`.
+- [x] Every fixture matches the original's results within the rules above, except for approved fixes.
+- [x] Every defect in the table has a test, and every approved fix is recorded in `docs/planning/MIGRATION.md`.
+- [x] The tests also pass with the current culture set to `tr-TR` and to `it-IT`.
+- [x] `LaserGRBL/` is still identical to the baseline.
+- [x] Linux and Windows are reported as not tested unless the tests were run there. They were not.
+
+## Results
+
+130 tests pass on macOS ARM64. They compare 33 cases with the original in three languages. Within the rules above, the
+only difference from the original is the approved fix for D4.
+
+These checks were done once and are not in the repository:
+
+| Check | Result |
+|---|---|
+| 81,000 random programs with 2.2 million commands, valid and malformed, run through both the original and the port | Same text, words, positions, states and exceptions on every command. Same time, range and quadrant for every valid arc with realistic coordinates. |
+| 16,000 random valid programs compared with an independent calculation | The original's times are always right. D6, D11 and D12 explain every wrong range. |
+| 149 deliberate mistakes put into the port, one at a time | The tests caught all 148 that change its behavior. |
+| Code coverage of `Core` | 98% of lines, 96% of branches |
+| Raster file with 1 million lines | Loads in 0.9 s and keeps 102 MB. The original under Mono: 1.3 s and 143 MB. |
+
+The random programs still differ in two cases, both caused by the runtimes and neither by the port:
+
+- **Arcs that GRBL rejects,** because the end point is not on the circle. The last digit can decide between no turn and
+  a full turn.
+- **Extreme numbers:** arcs at coordinates around 10⁹ mm or with more than 15 digits, and one move that takes 22,000
+  years. `double` cannot hold them exactly, and the runtimes round differently.
+
+They also showed that .NET 11 rounds arcs that start exactly at X0 or Y0 differently, which can change the quadrant. The
+port now rounds them as the original does.
 
 ## Deliverables
 

@@ -1,0 +1,7 @@
+# Recorded from the original LaserGRBL by UpstreamOracle/record.sh. Do not edit.
+count	3060
+ticks	32010000
+quadrant	Mix
+moving	-10.8	10.8	-14.9	10.7
+drawing	-10.8	10.8	-14.9	10.7
+power	0	200
