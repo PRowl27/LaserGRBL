@@ -32,7 +32,7 @@ preview rendering stay off the critical path.
 |---|---|
 | **Physical machine safety** | Hardware isolation and human-gated validation, as set out in `AGENTS.md`. |
 | **Upstream divergence** | Leave `LaserGRBL/` unchanged. Check it with the command in `PORTING_AUDIT.md` §1. |
-| **Unverified platforms** | Linux and Windows builds have not been tried. `.github/workflows/tests.yml` tests both after the next push. |
+| **Unverified platforms** | The tests of Phase 02C passed on Linux and Windows on GitHub. The application has not been launched there. |
 | **macOS blocks the first start of packages without notarization** | Explain it in the user guide (R13). |
 | **Dependency and licensing** | Check that a package exists, who publishes it and its license before proposing it. Three packages named in earlier documents did not exist (§4). |
 | **Loss of user work** | Check Git status first, use focused branches, and get approval for destructive actions. |

@@ -29,11 +29,11 @@ recorded text and with the simulated GRBL.
 | `GrblResponseParser.cs` | `static GrblResponse Parse(string line)`. Never throws. |
 | `ControllerState.cs` | Immutable `record`, and `Apply(GrblResponse)` that returns a new one |
 | `GrblSettings.cs` | The `$n=value` values and typed access |
-| `GrblTexts.cs` | Descriptions of errors, alarms and settings |
+| `GrblTexts.cs` | Descriptions of errors, alarms and settings. `Error` and its table exist since Phase 03. |
 | `GrblConnection.cs` | Reading, status queries, sending |
 | `CSV/` | Unchanged copies of `alarm_codes.csv`, `error_codes.csv` and `setting_codes.v1.1.csv` from `LaserGRBL/CSV/`, embedded |
 
-`Protocol` references `Core`. Delete `Class1.cs`. Tests go in `tests/Protocol.Tests/`.
+`Protocol` references `Core`. Tests go in `tests/Protocol.Tests/`.
 
 ## Answers
 

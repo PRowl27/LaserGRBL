@@ -1,15 +1,15 @@
 # Migration log
 
-**Status:** Phases 01, 02A, 02B and 02C complete. All later phases are planned in `ROADMAP.md`.
+**Status:** Phases 01, 02A, 02B, 02C and 03 complete. All later phases are planned in `ROADMAP.md`.
 
 ## Handoff
 
-- **Next action:** Phase 03, `docs/planning/phases/03-viewer.md`, when the project owner asks for it. After the next push, check the first run
-  of `.github/workflows/tests.yml`: it is the first test on Linux and Windows.
-- **To confirm:** the recommended decisions R1 to R13 in `ROADMAP.md`, each before the phase named there.
+- **Next action:** Phase 04, `docs/planning/phases/04-controller-protocol.md`, when the project owner asks for it.
+- **After the next push:** check that the window tests also pass on Linux and Windows.
+- **To confirm:** the recommended decisions R4 to R13 in `ROADMAP.md`, each before the phase named there.
 - **Target machine:** Genmitsu Cubiko with the 5.5 W laser attachment; see `ROADMAP.md`.
 - **Needed before Phase 04:** the text that its controller prints for `$I` and `$$`.
-- **Migrated so far:** the G-code parser and file analysis.
+- **Migrated so far:** the G-code parser and file analysis. **New:** a viewer for G-code files.
 - No hardware has been connected, and no commands have been sent to a physical GRBL controller.
 
 ### Left out of the migrated files
@@ -19,8 +19,9 @@
 | `GrblCommand`: `SetResult`, `Status`, `GetResult`, `GetToolTip`, `SetSending` | 04, replaced by new types |
 | `GrblMessage` and the error, alarm and setting descriptions (`CSVD`) | 04 |
 | `GrblConfST`, which supplies the maximum rate. It limits the rate to 1–2,000,000 mm/min. Its fallback for unusual values reads numbers in the system language (`Core/GrblCore.cs:3864`). | 04 |
-| `GrblFile`: loading thread, events, `InUse`, drawing, and the constructor that takes a range | 03 |
-| `GrblCommand`: colors, icons, log text and the link to the 3D preview; `GetCurrentAlpha`; `RulerStepCalculator` | 03, 04 (log) |
+| `GrblFile`: loading thread, events, `InUse`, drawing, and the constructor that takes a range | Replaced in 03 by `Toolpath` and `Desktop` |
+| `GrblCommand`: colors, icons and log text | 04 |
+| The link to the 3D preview; `GetCurrentAlpha`; `RulerStepCalculator` | Not needed: replaced in 03 |
 | `GrblFile`: saving, raster and SVG conversion | 07, 08 |
 | `GrblFile`: test patterns | Not planned |
 
@@ -31,22 +32,34 @@ Checked 2026-12-31 on macOS 27.2, Apple Silicon. Commands are in `docs/developme
 | Check | Result |
 |---|---|
 | Upstream source | `LaserGRBL/`, `LaserGRBL.Tests/` and `LaserGRBL.sln` are identical to `upstream/master` (`1f9337b`) |
-| Solution build | **Passed**: six projects, 0 warnings, 0 errors |
-| Tests | **406 passed**, 0 failed, 0 skipped |
+| Solution build | **Passed**: seven projects, 0 warnings, 0 errors |
+| Tests | **448 passed**, 0 failed, 0 skipped |
 | Port compared with the original | **Same results** in three languages, on lines that GRBL accepts and without a known defect |
 | Port compared with GRBL 1.1h | **Same first error** on 245 recorded programs |
 | Upstream build, as published | **Failed**: MSB3644, no .NET Framework 4.0 reference assemblies |
 | Upstream build, with Mono's reference assemblies | **Passed**. Gives a library to compare against, not a working application. |
-| Desktop application launch | Not tested |
+| Desktop application launch | **Confirmed** by the project owner on macOS. Not launched on Linux or Windows. |
 | Original's emulator | Not run. It depends on Windows APIs. It will not be ported. |
 | Simulated GRBL 1.1h | Builds and runs with `lasergrbl-native/tests/SimulatedGrbl/build.sh` on macOS |
-| Automatic tests on GitHub | Not run yet. The same commands pass locally. |
-| Linux and Windows | Not tested |
+| Automatic tests on GitHub, commit `164eedb` (Phase 02C) | **Passed** on Linux and Windows. The macOS job was still in the queue when this was written. Phase 03 has not run there. |
+| Linux and Windows | Tests of Phase 02C passed on GitHub. The application was not launched. |
 | Hardware | Not connected |
 
 ## Log
 
 Newest first. Each entry gives the objective, files changed, results and decisions.
+
+### 2026-12-31 — Phase 03: Viewer (complete)
+
+- **Objective:** a window that opens a G-code file and shows its toolpath, size, power, time and problems.
+- **Subdivided** into 03A, everything without a window, and 03B, the window.
+- **Added:** `Toolpath.cs` in `Core`; the view model, drawing, view and window in `Desktop`; `GrblTexts.cs` and `CSV/error_codes.csv`, an
+  unchanged copy, in `Protocol`; the test project `lasergrbl-native/tests/Desktop.Tests/`.
+- **Dependencies added:** `SkiaSharp` 3.119.4, which Avalonia already brought; for tests `Avalonia.Headless` and `Avalonia.Skia` 12.2.2.
+- **Results:** 1 million moves are drawn in 0.13 s. Details are in `docs/planning/phases/03-viewer.md`.
+- **Decisions:** R1 to R3 are accepted, because the project owner started the phase.
+- **Checked by the project owner:** the application on macOS, which looks good.
+- **No automatic test:** the file dialog, drag and drop, pinching.
 
 ### 2026-12-31 — Phase 02C: Parser corrections (complete)
 

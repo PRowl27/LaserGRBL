@@ -27,8 +27,8 @@ program; **source** means read in the code. Unmarked design statements are decis
 | 01B — Baseline and architecture | Upstream baseline `1f9337b`, `net11.0`, incremental port | **Complete** |
 | 02A — Build and test foundation | Portable projects that build and test | **Complete**: `MIGRATION.md` |
 | 02B — G-code parsing | The original's parser, with regression tests | **Complete**: `phases/02b-gcode-parsing.md` |
-| [02C — Parser corrections](phases/02c-parser-corrections.md) | Known parsing errors fixed; tests run automatically | Complete |
-| [03 — Viewer](phases/03-viewer.md) | Opens a file and shows its toolpath, size and time | Pending |
+| [02C — Parser corrections](phases/02c-parser-corrections.md) | Known parsing errors fixed; tests run automatically | **Complete** |
+| [03 — Viewer](phases/03-viewer.md) | Opens a file and shows its toolpath, size and time | **Complete** |
 | [04 — Controller protocol](phases/04-controller-protocol.md) | Understands everything GRBL 1.1 says; talks to a simulated GRBL | Pending |
 | [05 — Job control](phases/05-job-control.md) | Sends, pauses and stops a job in simulation | Pending |
 | [06 — Connection and operation](phases/06-connection-and-operation.md) | Serial port, jogging, origin, framing, saved settings | Pending |
@@ -57,8 +57,8 @@ port.
 ## Decisions
 
 **Accepted** by the project owner: `net11.0`, ADR 0001 (incremental port), the phase order above, fixing the parsing
-errors before the viewer, a simulated GRBL instead of the original's emulator, automatic tests on GitHub, and an open list
-of postponed features.
+errors before the viewer, a simulated GRBL instead of the original's emulator, automatic tests on GitHub, an open list
+of postponed features, and R1 to R3 by starting Phase 03.
 
 **Recommended.** The plans are written on the basis of these. The project owner can confirm or change them before the
 phase in the last column starts.

@@ -6,7 +6,8 @@
 
 The original application is a single WinForms project on .NET Framework 4.0. The native port is a separate
 solution, `lasergrbl-native/lasergrbl-native.slnx`. Its `Core` project contains the G-code parser and file analysis,
-migrated from the original in Phase 02B. Since Phase 02C it reads G-code as GRBL 1.1h does. The projects for the other modules are still empty.
+migrated from the original in Phase 02B. Since Phase 02C it reads G-code as GRBL 1.1h does. `Desktop` is a viewer for G-code files (Phase 03), and `Protocol`
+has GRBL's error texts. `Serial` and `Imaging` are still empty.
 
 The original:
 
@@ -47,6 +48,7 @@ opens dialogs directly. The G-code parser, by contrast, is mostly free of UI cod
 | `GrblFile` | A program: its commands, total time, ranges and problems |
 | `GCodeProblem` | A line that GRBL refuses, with its line number and error |
 | `ProgramRange` | The areas moved over and drawn, and the power range |
+| `Toolpath` | The path as straight pieces, for drawing. New, not from the original. |
 
 Type and member names, and the layout of the files, match the original so that upstream changes stay easy to compare.
 Values that the original reads from application settings are parameters here.
@@ -103,16 +105,15 @@ differences from .NET Framework (see `PORTING_AUDIT.md` §12) make exact compari
 expected to share four of the six, so the tests need tolerances either way. Phase 02B uses nothing specific to
 either version, so changing the target later means editing one line per project.
 
-## UI framework (recommended, not confirmed)
+## UI framework
 
-Avalonia 12.2.2 with SkiaSharp for drawing: R1 to R3 in `docs/planning/ROADMAP.md`. It builds on macOS ARM64, and a window without a
-screen worked in a test. The application itself has not been launched. The decision is needed by Phase 03.
+**Decision:** Avalonia 12.2.2 with SkiaSharp for drawing, and no MVVM package: R1 to R3 in `docs/planning/ROADMAP.md`. It builds on macOS ARM64, and a window without a
+screen worked in a test. The project owner confirmed the application on macOS.
 
 ## Open questions
 
 Recommendations and their reasons are in the table in `docs/planning/ROADMAP.md`:
 
-- **User interface and drawing:** R1 to R3, before Phase 03.
 - **Behavior on errors, stop and laser mode:** R5 to R9, before Phase 05.
 - **Serial library and settings file:** R4 and R10, before Phase 06.
 - **SVG reader:** R12, before Phase 08.

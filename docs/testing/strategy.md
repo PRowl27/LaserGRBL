@@ -22,6 +22,11 @@ Failures are tested with a scripted controller that gives any answer at any time
 5.  Platform tests: native builds and runtime checks on supported platforms.
 6.  Hardware validation: separate human-controlled activity.
 
+## Window tests
+
+`Desktop.Tests` opens the real window on a screen that exists only in memory (`Avalonia.Headless`). Tests with a window belong to the
+`HeadlessSession` collection, because Avalonia can only run once per process.
+
 ## Comparing with the original
 
 `Core.Tests` runs the port on G-code fixtures and compares the results with recordings of the original LaserGRBL. The rules for comparing numbers are in `docs/planning/phases/02b-gcode-parsing.md`.
@@ -50,9 +55,9 @@ Record actual status rather than assuming portability:
 
 | Target      | Build               | Tests               | Launch     | Simulated GRBL | Hardware       |
 |-------------|---------------------|---------------------|------------|----------------|----------------|
-| macOS ARM64 | Passed (2026-12-31) | Passed (2026-12-31) | Not tested | Starts; port not connected to it yet | Not authorized |
-| Linux x64   | Not tested          | Not tested          | Not tested | Not tested | Not authorized |
-| Windows x64 | Not tested          | Not tested          | Not tested | Not tested | Not authorized |
+| macOS ARM64 | Passed (2026-12-31) | Passed (2026-12-31) | Confirmed by the project owner | Starts; port not connected to it yet | Not authorized |
+| Linux x64   | Passed, 02C (GitHub) | Passed, 02C (GitHub) | Not tested | Not tested | Not authorized |
+| Windows x64 | Passed, 02C (GitHub) | Passed, 02C (GitHub) | Not tested | Not tested | Not authorized |
 
 ## Verification by task type
 

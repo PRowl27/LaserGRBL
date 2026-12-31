@@ -1,6 +1,12 @@
 # Phase 03 — Viewer
 
-**Status:** pending. **Needs:** 02C.
+**Status:** complete, 2026-12-31. See [Results](#results).
+**Needs:** 02C.
+
+| Part | Steps | Contents |
+|---|---|---|
+| 03A | 1–4 | Everything without a window: toolpath, view transform, drawing, view model |
+| 03B | 5–8 | View, window, window tests, check by the project owner |
 
 ## Objective
 
@@ -10,7 +16,7 @@ A window that opens a G-code file on macOS and Linux and shows the toolpath, siz
 
 ## Decisions
 
-- **R1–R3** of the [roadmap](../ROADMAP.md#decisions): Avalonia, SkiaSharp into a bitmap, no MVVM package.
+- **R1–R3**, accepted when the project owner started this phase, of the [roadmap](../ROADMAP.md#decisions): Avalonia, SkiaSharp into a bitmap, no MVVM package.
 - **The toolpath is a list of straight pieces in `Core`,** independent of any drawing library, so it can be tested.
 - **Colors by power, in 32 steps.** Drawing lines of one color together is what makes it fast.
 - **Mouse zoom and pan are new.** The original's 2D view has neither.
@@ -66,7 +72,7 @@ public enum PieceKind : byte { Travel, Burn }
 1. Background. 2. Grid: the smallest of 1, 2, 5, 10, 20, 50 … mm that leaves at least 60 pixels between lines, with numbers.
 3. Axes through X0 Y0. 4. Travel moves, thin, dashed look by a light color (real dashes are slow). 5. Burn moves, weakest
 power first, in 32 groups with `SKCanvas.DrawPoints(SKPointMode.Lines, …)`, 1 pixel wide, antialiased. 6. Dashed rectangle
-around the drawn range, with width and height.
+3 pixels around the drawn range, with width and height.
 
 Light and dark follow the system. Colors are constants in the renderer.
 
@@ -132,7 +138,23 @@ not mirrored, the size is 21.6 × 25.6 mm, zoom and drag work, and dark mode is 
 
 ## Acceptance criteria
 
-- [ ] All tests above pass on macOS. Linux and Windows results come from the automatic tests or are reported as not run.
-- [ ] A file with 1 million moves is drawn in under 1 s and the window stays usable meanwhile. Measured, with the number.
-- [ ] The project owner has confirmed the window.
-- [ ] R1 to R3 are recorded as accepted or changed.
+- [x] All tests above pass on macOS. Linux and Windows: **not run yet** for this phase, because that needs a push.
+- [x] A file with 1 million moves is drawn in under 1 s and the window stays usable meanwhile. Measured, with the number.
+- [x] The project owner has confirmed the window, on macOS.
+- [x] R1 to R3 are recorded as accepted or changed.
+
+## Results
+
+On macOS ARM64: the build has 0 warnings, and 448 tests passed, 31 of them new in `Desktop.Tests`. The project owner opened the application on
+macOS and confirmed that it looks good. The automatic tests use a screen in memory.
+
+| Check with 1 million moves | Result |
+|---|---|
+| Drawing at 2800 × 1800 pixels | 0.13 s |
+| Opening, until the data is shown | 2.0 s |
+| Longest time the window did not react while opening, drawing and zooming | 60 ms |
+
+Differences from the plan:
+
+- `GrblTexts.Error` and its table, planned for 04, are already in `src/Protocol`, because the list of problems needs them.
+- `MainViewModel.Document` holds the file, its toolpath and its renderer, so that they always change together.

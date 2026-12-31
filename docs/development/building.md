@@ -1,7 +1,8 @@
 # Build and development environment
 
 **Status:** verified 2026-12-31 on macOS 27.2 (26B123), Apple Silicon, .NET SDK 11.0.101. Every command
-below was run on that machine. Linux and Windows have not been tried.
+below was run on that machine. The tests of Phase 02C also passed on Linux and Windows,
+on GitHub.
 
 ## Environment
 
@@ -28,14 +29,17 @@ dotnet test lasergrbl-native/lasergrbl-native.slnx
 # List tests without running them
 dotnet test lasergrbl-native/tests/Core.Tests/Core.Tests.csproj --list-tests
 
+# Start the application, with an optional file
+dotnet run --project lasergrbl-native/src/Desktop -- sample_gcode/sailfish_point.nc
+
 # Show SDK and runtime information
 dotnet --info
 ```
 
-Last result: build succeeded for all six projects with 0 warnings and 0 errors; 406 tests passed, 0 failed (2026-12-31).
+Last result: build succeeded for all seven projects with 0 warnings and 0 errors; 448 tests passed, 0 failed (2026-12-31).
 
 `.github/workflows/tests.yml` runs the same build and tests on macOS, Linux and Windows after a push to `port-to-native` and for pull
-requests. There, warnings are errors. It has not run yet.
+requests. There, warnings are errors.
 
 **Exit codes are reliable.** `dotnet build` returns 1 when a build fails. Piping it (for example into
 `tail`) returns the exit code of the last command in the pipe instead, so run `set -o pipefail` first or do
@@ -117,6 +121,6 @@ Both are normal macOS programs despite their names. The scripts are written for 
 
 ## Framework policy
 
-`net11.0` is the accepted target framework. Avalonia 12.2.2 is recommended (R1 in
+`net11.0` is the accepted target framework. Avalonia 12.2.2 is the accepted user interface library (R1 in
 `docs/planning/ROADMAP.md`). The evidence is in
 `docs/architecture/overview.md`.
