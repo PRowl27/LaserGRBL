@@ -6,7 +6,7 @@
 
 The original application is a single WinForms project on .NET Framework 4.0. The native port is a separate
 solution, `lasergrbl-native/lasergrbl-native.slnx`. Its `Core` project contains the G-code parser and file analysis,
-migrated from the original in Phase 02B. The projects for the other modules are still empty.
+migrated from the original in Phase 02B. Since Phase 02C it reads G-code as GRBL 1.1h does. The projects for the other modules are still empty.
 
 The original:
 
@@ -43,7 +43,9 @@ opens dialogs directly. The G-code parser, by contrast, is mostly free of UI cod
 |---|---|
 | `GrblCommand` | One line of G-code: its words, and the text to send |
 | `GrblCommand.StatePositionBuilder` | Modal state, position, arcs and time, updated command by command |
-| `GrblFile` | A program: its commands, total time and ranges |
+| `GrblCheck` | GRBL's rules for a line: the error number it would answer. New, not from the original. |
+| `GrblFile` | A program: its commands, total time, ranges and problems |
+| `GCodeProblem` | A line that GRBL refuses, with its line number and error |
 | `ProgramRange` | The areas moved over and drawn, and the power range |
 
 Type and member names, and the layout of the files, match the original so that upstream changes stay easy to compare.

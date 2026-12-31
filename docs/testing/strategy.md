@@ -4,7 +4,7 @@
 
 Automated work must use mocks or a confirmed simulated endpoint. Physical hardware is disconnected or isolated during autonomous work.
 
-The controller for tests is **simulated GRBL**: GRBL's real 1.1h firmware built as a normal program. Phase 02C adds the script that builds it. It replaces the original's `Grblv11Emulator`, which covers only part of GRBL 1.1 and does not run outside Windows (`docs/planning/PORTING_AUDIT.md` §5).
+The controller for tests is **simulated GRBL**: GRBL's real 1.1h firmware built as a normal program. `docs/development/building.md` shows how to build it. It replaces the original's `Grblv11Emulator`, which covers only part of GRBL 1.1 and does not run outside Windows (`docs/planning/PORTING_AUDIT.md` §5).
 
 What the simulated GRBL cannot show:
 
@@ -32,7 +32,17 @@ To add a case:
 2.  Run `lasergrbl-native/tests/UpstreamOracle/record.sh` and read the new recording. It shows what the original does, which is not always right.
 3.  Run the tests.
 
-`KnownDefectTests.cs` has a test for each known defect of the original. The port keeps those defects on purpose, so these tests assert wrong results. Phase 02C fixes them, as the project owner decided.
+Use only lines that GRBL accepts; a test checks this.
+
+## Comparing with GRBL
+
+GRBL 1.1h is the reference where the original is wrong. `GrblBehaviorTests.cs` covers those cases, including the defects D1 to D12 of the original.
+
+`check-cases.txt` in `lasergrbl-native/tests/SimulatedGrbl/` lists short programs, and `check-cases.expected.txt` has GRBL's first error for each. To add a case:
+
+1.  Add a line to `check-cases.txt`, with `|` between G-code lines. A valid arc or `M0` can only be on the last line.
+2.  Run `build.sh` once, then `record-check.sh`.
+3.  Run the tests.
 
 ## Platform matrix
 

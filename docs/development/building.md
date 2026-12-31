@@ -1,6 +1,6 @@
 # Build and development environment
 
-**Status:** verified 2026-12-30 on macOS 27.2 (26B123), Apple Silicon, .NET SDK 11.0.101. Every command
+**Status:** verified 2026-12-31 on macOS 27.2 (26B123), Apple Silicon, .NET SDK 11.0.101. Every command
 below was run on that machine. Linux and Windows have not been tried.
 
 ## Environment
@@ -32,7 +32,10 @@ dotnet test lasergrbl-native/tests/Core.Tests/Core.Tests.csproj --list-tests
 dotnet --info
 ```
 
-Last result: build succeeded for all six projects with 0 warnings and 0 errors; 127 tests passed, 0 failed (2026-12-31).
+Last result: build succeeded for all six projects with 0 warnings and 0 errors; 406 tests passed, 0 failed (2026-12-31).
+
+`.github/workflows/tests.yml` runs the same build and tests on macOS, Linux and Windows after a push to `port-to-native` and for pull
+requests. There, warnings are errors. It has not run yet.
 
 **Exit codes are reliable.** `dotnet build` returns 1 when a build fails. Piping it (for example into
 `tail`) returns the exit code of the last command in the pipe instead, so run `set -o pipefail` first or do
@@ -94,8 +97,23 @@ are missing. When calling it from other code under Mono:
 
 ## Simulated GRBL
 
-GRBL's own firmware can run as a normal program on this Mac. It connects to nothing. The tested recipe is step 1 of
-`docs/planning/phases/02c-parser-corrections.md`; that phase turns it into a script.
+GRBL's own 1.1h firmware can run as a normal program. It connects to nothing. Building it needs Git, make, a C compiler and a
+network connection. The tests do not need it, because its answers are recorded.
+
+```bash
+# Build it into lasergrbl-native/tests/SimulatedGrbl/bin/, which Git ignores
+lasergrbl-native/tests/SimulatedGrbl/build.sh
+
+# Record GRBL's answers again after changing check-cases.txt
+lasergrbl-native/tests/SimulatedGrbl/record-check.sh
+```
+
+| Program | Purpose |
+|---|---|
+| `grbl_sim.exe` | The controller, on standard input and output. Byte 6 ends it. |
+| `gvalidate.exe` | Checks a file. Its exit code is GRBL's first error number, or 0. It never ends after a valid arc or `M0`. |
+
+Both are normal macOS programs despite their names. The scripts are written for Linux too, but have not been tried there.
 
 ## Framework policy
 

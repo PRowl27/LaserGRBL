@@ -11,14 +11,14 @@ preview rendering stay off the critical path.
 
 | Risk | Evidence | Proposed mitigation | Needed by |
 |---|---|---|---|
-| **The parser misreads some valid G-code, and its results move the machine.** Framing buttons use the parsed range, and resume-from-line moves to the parsed position. Defects D1, D2, D11 and D12 can make the frame smaller than the area that the laser burns. D5 drops moves from the text that is sent. | `phases/02b-gcode-parsing.md` | The port behaves like the original, with a test for each known defect. Only D4 is fixed so far. Phase 02C fixes the others and compares with GRBL itself. | 02C |
+| **The parser misreads some valid G-code, and its results move the machine.** Framing buttons use the parsed range, and resume-from-line moves to the parsed position. Defects D1, D2, D11 and D12 can make the frame smaller than the area that the laser burns. D5 drops moves from the text that is sent. | `phases/02b-gcode-parsing.md` | Fixed in Phase 02C and compared with GRBL itself. **What remains:** after `G28`, `G53`, `G55` and similar, the position depends on values in the controller. `GrblFile.PositionIsUncertain` reports this, and framing and resume must respect it. | 05, 06 |
 | **Numbers differ between .NET Framework and .NET 11** | §12 | Compare against the original with defined tolerances, as Phase 02B does. | Every phase that generates G-code |
 | **Only one real G-code sample** | `sample_gcode/sailfish_point.nc`, a raster job | Phase 02B covers the rest with synthetic fixtures. Add a real vector job with arcs when one is available. | v0.1 |
 | **Laser stays on during a pause when `$32=0`**, GRBL's default | Simulated GRBL, 3 of 3 runs | Refuse to start a job unless `$32=1` (R7). | 05 |
 | **Buffered moves cannot be recalled.** After a stop or a lost cable, up to 127 bytes and 15 moves may still run. | GRBL source and simulation | Stop with pause and reset, never with a queued command (R6). Tell the user after a lost connection. | 05, v0.1 |
 | **Every reset clears the origin set with `G92`** | Simulated GRBL, 6 of 6 runs | Restore it after a stop, and say so when that is not possible. | 05 |
 | **The simulated GRBL is not hardware** | It never loses bytes and has no USB, motors or switches | Tests check the buffer limit themselves. Hardware test in stages, by the project owner. | 04, v0.1 |
-| **The simulator needs a patch and two outside repositories** | `phases/attachments/grbl-sim-fixes.patch` | Pinned commits. If they disappear, keep own copies. | 02C |
+| **The simulator needs a patch and two outside repositories** | `phases/attachments/grbl-sim-fixes.patch` | Pinned commits. If they disappear, keep own copies. GRBL's answers for the parser tests are recorded, so those need neither. | 04 |
 | **No USB serial implementation works on macOS** | §4 | `System.IO.Ports` (R4), tried with a virtual terminal only. | 06 |
 | **`BinaryFormatter` was removed from .NET** | §3 | JSON for settings (R10). Project files are postponed. | 06 |
 | **`GrblCore` is coupled to the UI** | §3 | Write the protocol new, with `GrblCore` as the source of behavior. | 04, 05 |
@@ -32,7 +32,7 @@ preview rendering stay off the critical path.
 |---|---|
 | **Physical machine safety** | Hardware isolation and human-gated validation, as set out in `AGENTS.md`. |
 | **Upstream divergence** | Leave `LaserGRBL/` unchanged. Check it with the command in `PORTING_AUDIT.md` §1. |
-| **Unverified platforms** | Linux and Windows builds have not been tried. Phase 02C adds automatic tests on both. |
+| **Unverified platforms** | Linux and Windows builds have not been tried. `.github/workflows/tests.yml` tests both after the next push. |
 | **macOS blocks the first start of packages without notarization** | Explain it in the user guide (R13). |
 | **Dependency and licensing** | Check that a package exists, who publishes it and its license before proposing it. Three packages named in earlier documents did not exist (§4). |
 | **Loss of user work** | Check Git status first, use focused branches, and get approval for destructive actions. |

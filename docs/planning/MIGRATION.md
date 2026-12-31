@@ -1,10 +1,11 @@
 # Migration log
 
-**Status:** Phases 01, 02A and 02B complete. All later phases are planned in `ROADMAP.md`.
+**Status:** Phases 01, 02A, 02B and 02C complete. All later phases are planned in `ROADMAP.md`.
 
 ## Handoff
 
-- **Next action:** Phase 02C, `docs/planning/phases/02c-parser-corrections.md`, when the project owner asks for it.
+- **Next action:** Phase 03, `docs/planning/phases/03-viewer.md`, when the project owner asks for it. After the next push, check the first run
+  of `.github/workflows/tests.yml`: it is the first test on Linux and Windows.
 - **To confirm:** the recommended decisions R1 to R13 in `ROADMAP.md`, each before the phase named there.
 - **Target machine:** Genmitsu Cubiko with the 5.5 W laser attachment; see `ROADMAP.md`.
 - **Needed before Phase 04:** the text that its controller prints for `$I` and `$$`.
@@ -31,19 +32,34 @@ Checked 2026-12-31 on macOS 27.2, Apple Silicon. Commands are in `docs/developme
 |---|---|
 | Upstream source | `LaserGRBL/`, `LaserGRBL.Tests/` and `LaserGRBL.sln` are identical to `upstream/master` (`1f9337b`) |
 | Solution build | **Passed**: six projects, 0 warnings, 0 errors |
-| Tests | **127 passed**, 0 failed, 0 skipped |
-| Port compared with the original | **Same results** on all 32 cases in three languages, except for the approved fix for D4 |
+| Tests | **406 passed**, 0 failed, 0 skipped |
+| Port compared with the original | **Same results** in three languages, on lines that GRBL accepts and without a known defect |
+| Port compared with GRBL 1.1h | **Same first error** on 245 recorded programs |
 | Upstream build, as published | **Failed**: MSB3644, no .NET Framework 4.0 reference assemblies |
 | Upstream build, with Mono's reference assemblies | **Passed**. Gives a library to compare against, not a working application. |
 | Desktop application launch | Not tested |
 | Original's emulator | Not run. It depends on Windows APIs. It will not be ported. |
-| Simulated GRBL 1.1h | Builds and runs from clean copies; see `phases/02c-parser-corrections.md` |
+| Simulated GRBL 1.1h | Builds and runs with `lasergrbl-native/tests/SimulatedGrbl/build.sh` on macOS |
+| Automatic tests on GitHub | Not run yet. The same commands pass locally. |
 | Linux and Windows | Not tested |
 | Hardware | Not connected |
 
 ## Log
 
 Newest first. Each entry gives the objective, files changed, results and decisions.
+
+### 2026-12-31 — Phase 02C: Parser corrections (complete)
+
+- **Objective:** read G-code as GRBL 1.1h does, report the lines that it refuses, and run the tests automatically.
+- **Code**, in `lasergrbl-native/src/Core/GCode/`: new `GrblCheck.cs`; changes in `GrblCommand.cs`, `StateBuilder.cs` and `GrblFile.cs`. D1 to D3
+  and D5 to D12 are fixed. A line that GRBL refuses changes nothing and appears in `GrblFile.Problems`. Loading can be cancelled.
+- **Tests:** new `lasergrbl-native/tests/SimulatedGrbl/`, which builds GRBL and records its answers. `KnownDefectTests.cs` is now
+  `GrblBehaviorTests.cs`. Seven fixtures contained lines that GRBL refuses; they were changed and recorded again.
+- **Added:** `.github/workflows/tests.yml`. It has not run yet.
+- **Changed:** `docs/planning/phases/attachments/grbl-sim-fixes.patch`. The simulator garbled about 1 line in 1,000; this is fixed.
+- **Dependencies added:** none.
+- **Results:** all acceptance criteria are met on macOS ARM64. Linux and Windows were not tested. Details and the differences from
+  the plan are in `docs/planning/phases/02c-parser-corrections.md`.
 
 ### 2026-12-31 — Roadmap revision and sample file
 

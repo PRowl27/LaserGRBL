@@ -1,6 +1,6 @@
 # Phase 02C — Parser corrections and automatic tests
 
-**Status:** pending. **Needs:** 02B.
+**Status:** complete, 2026-12-31, except that the workflow has not run yet. See [Results](#results). **Needs:** 02B.
 
 ## Objective
 
@@ -82,9 +82,11 @@ modal state before the line. Implement the rules of `gc_execute_line` in GRBL's 
 - **4:** negative F, N, P, T or S.
 - **22, no feed rate:** in mode 1, 2 or 3, a line that has axis words or names `G1`, `G2` or `G3`, while F is 0. So `G1` alone
   is refused, and `G1 F600` alone is accepted. In `G93`, every such line needs its own F. Changing between `G93` and `G94`
-  clears F.
-- **28:** `G4` without `P`; `G10` without `P` or `L`. **29:** `G10` with `P` above 6. **26:** `G10` or `G92` without axis words.
-- **30:** `G53` without `G0` or `G1` active. **31:** axis words while `G80` is active. **37:** `G43.1` with an axis other than Z.
+  clears F. In `G93`, F is 1 / minutes and never converted from inches.
+- **28:** `G4` without `P`; `G10` without `P` and `L`. With only one of them, a missing `P` means the active system, and a
+  missing `L` gives 20. **29:** `G10` with `P` above 6. **26:** `G10` or `G92` without axis words.
+- **30:** `G53` without `G0` or `G1` active. **31:** axis words while `G80` is active, also
+  with `G92` or `G49`. **37:** `G43.1` with an axis other than Z.
 - **Arcs:** 26 without axis words; 32 without an axis of the plane; 35 without `R`, `I` or `J`; 34 if the radius is too small;
   33 if `R` is used with the same start and end, or if start and end radius differ by more than 0.005 mm **and** by more
   than 0.5 mm or 0.1%. A full circle with `I` and `J` is valid.
@@ -103,8 +105,8 @@ word (D1); update units (D2); update offsets; update position; update F and S.
 - **Units:** with `G20`, multiply X, Y, Z, I, J, R and F by 25.4. Never S or P. Add `UnitsMode` to `UpdateModalsNB` and to
   `GetSettledModals`.
 - **Offsets:** keep two per axis, one for `G92` and one for the coordinate system. `G92` sets the first. `G92.1` clears it
-  (D8). `G10 L20 P0` or `P` of the active system sets the second so that the current position gets the given value (D7).
-  No `G10` line is a move.
+  (D8), after the move: `G92.1 X5` also moves, and its target still uses the old offset. `G10 L20 P0` or `P` of the active system sets the second so that the current position gets the given value (D7).
+  No `G10` line is a move. `G43.1` shifts Z, and `G49` ends that.
 - **`M2` and `M30`** reset the state to G1, G17, G90, G94, G54, M5 and M9, but not the units, F or S (source: `gcode.c`).
 - **Unknown positions:** `G28`, `G30`, `G53`, a change to `G55`–`G59`, `G10 L2` and `G10` for another system leave the position
   as it is and set `PositionIsUncertain`. So do `G38.2` to `G38.5`, where the end depends on a probe, and arcs in
@@ -114,7 +116,7 @@ word (D1); update units (D2); update offsets; update position; update F and S.
 
 - **`R` form (D3),** with `dx`, `dy` from start to end and `r` the value of `R`:
   `h = 4*r*r - dx*dx - dy*dy`; negative means error 34. `h = -sqrt(h) / sqrt(dx*dx + dy*dy)`; negate `h` for `G3`; if
-  `r < 0`, negate both `h` and `r`. Then `I = 0.5*(dx - dy*h)`, `J = 0.5*(dy + dx*h)`.
+  `r < 0`, negate both `h` and `r`. If `dx` and `dy` are both 0, because only Z moves, the arc has no length. Then `I = 0.5*(dx - dy*h)`, `J = 0.5*(dy + dx*h)`.
 - **Bounds (D11):** replace `BBBox`. Start with both end points. For each of the angles 0, 90, 180 and 270 degrees that lies
   inside the sweep, add that extreme point of the circle. A full circle adds all four. Keep `Round14` for the end points.
 
@@ -148,7 +150,8 @@ word (D1); update units (D2); update offsets; update position; update F and S.
    of the table above, and at least one accepted and one refused case per rule in *Checking a line*. A script
    `record-check.sh` runs each through `gvalidate.exe` and writes `check-cases.expected.txt`. `gvalidate` stops at the first
    refused line and **exits with GRBL's error number**, or 0.
-   **It never ends on a valid arc or on `M0`,** because it does not carry out moves and waits for room (run). Give each case
+   **It never ends on a valid arc or on `M0`** (run). It does not load the settings, so the arc tolerance is 0 and the arc
+   gets endless segments. So put a valid arc only on the last line of a case: later lines would not be checked. Give each case
    its own process and folder, 3 s, and no input. Record a timeout as "accepted" only for these two; for any other line it
    is a failure of the script. Run the cases in parallel, 6 at a time. *Check: the table's rows give the results shown
    above.*
@@ -214,11 +217,44 @@ The action versions were the newest on 2026-12-31. The original's project is not
 
 ## Acceptance criteria
 
-- [ ] Every row in both tables has a passing test.
-- [ ] `GrblCheck` agrees with GRBL on every recorded case.
-- [ ] Fixtures without a listed defect still match the original, in all three test languages.
-- [ ] A file with 1 million lines loads in under 3 s on the development Mac (02B: 0.9 s).
-- [ ] The workflow file is present. Its first run is reported as passed, failed or not run.
+- [x] Every row in both tables has a passing test.
+- [x] `GrblCheck` agrees with GRBL on every recorded case.
+- [x] Fixtures without a listed defect still match the original, in all three test languages.
+- [x] A file with 1 million lines loads in under 3 s on the development Mac (02B: 0.9 s).
+- [x] The workflow file is present. Its first run is reported as passed, failed or not run. **Not run:** it needs a push.
+
+## Results
+
+On macOS ARM64: the build has 0 warnings, and 406 tests passed. Linux and Windows were not tested.
+
+| Check | Result |
+|---|---|
+| 245 recorded programs, `GrblCheck` compared with GRBL | Same first error in all |
+| Random programs compared line by line with GRBL's own code: error, position, offsets, F and S | 2.7 million lines with 680,000 arcs, all the same except 2 arcs; see below |
+| Cases compared with the original | Same results in all three languages |
+| File with 1 million lines | Loads in 0.6 to 0.95 s |
+| `sailfish_point.nc` | 0 problems, 3,060 commands, ranges unchanged |
+
+The random comparison was done once and is not in the repository. It used GRBL's parser without motion, after changing
+the validator to print GRBL's state after every line. It found five errors that the tests had missed. All are fixed and have a test:
+
+- `G92.1` with axis words moved to the wrong target.
+- `G10 L20` on the same line as `G55` changed the offset of `G54`.
+- An empty line in `G93` cleared F.
+- `G43.1` was ignored.
+- **A single line could stop a file from loading:** an `R` arc that moves only Z, or a time too long to count.
+
+**Known difference:** if the ends of an `R` arc are exactly 2 × R apart, rounding in GRBL decides whether it answers
+error 34. The port accepts the arc. GRBL then stops the job itself.
+
+### Differences from the plan
+
+- GRBL differed from this plan in four rules. They are corrected above: 28, 31, F in `G93`, and `G92.1` with a move.
+- Seven fixtures "without a defect" contained lines that GRBL refuses, such as moves without a feed rate. They now contain
+  only accepted lines, and the original's results were recorded again. A test checks this.
+- **The simulator garbled about 1 line in 1,000,** because its two threads shared the serial buffers without a lock. This gave
+  wrong `error:1` answers. The patch now fixes it: 0 wrong answers in 28,903 lines, before 87 in 115,968.
+- Numbers of 10¹² and more are refused with error 2, which GRBL does not do. Positions calculated from them could overflow.
 
 ## Traps
 

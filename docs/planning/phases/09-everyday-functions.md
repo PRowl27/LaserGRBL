@@ -42,7 +42,8 @@ after v0.1.
 
 - **Resume from a line:** start with the parser's state before that line: header, all modal words (`GetSettledModals`), units, offsets, F, and
   `G0` to the start position with the laser off, then `M3` or `M4` with S. Refuse if `PositionIsUncertain`. The user confirms the position first.
-  Suggest the first line that was **not** answered, minus the moves in GRBL's buffer.
+  Suggest the first line that was **not** answered, minus the moves in GRBL's buffer. The parser's positions, offsets and F are always in
+  mm, so send them before restoring `G20`.
 - **Test:** for 200 random lines of generated files, the path after resuming equals the rest of the original path in the simulated GRBL.
 - **Check:** `$C`, send the file, `$C`. GRBL only parses and does not move. Leaving check mode restarts GRBL and clears the `G92` offset, so
   restore it as in Phase 05.

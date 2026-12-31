@@ -3,7 +3,8 @@
 **Status:** complete, 2026-12-30. See [Results](#results).
 
 This is the record of a finished phase. It uses the phase numbers of that time. On 2026-12-31 the roadmap got new numbers and the
-sample file new values; both are noted below. The remaining defects are to be fixed in Phase 02C, [02c-parser-corrections.md](02c-parser-corrections.md).
+sample file new values; both are noted below. Phase 02C fixed the
+remaining defects on 2026-12-31, see [02c-parser-corrections.md](02c-parser-corrections.md), and renamed the tests for them.
 
 ## Objective
 
