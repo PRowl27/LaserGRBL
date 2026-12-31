@@ -32,7 +32,7 @@ Checked 2026-12-31 on macOS 27.2, Apple Silicon. Commands are in `docs/developme
 |---|---|
 | Upstream source | `LaserGRBL/`, `LaserGRBL.Tests/` and `LaserGRBL.sln` are identical to `upstream/master` (`1f9337b`) |
 | Solution build | **Passed**: seven projects, 0 warnings, 0 errors |
-| Tests | **452 passed**, 0 failed, 0 skipped |
+| Tests | **455 passed**, 0 failed, 0 skipped |
 | Port compared with the original | **Same results** in three languages, on lines that GRBL accepts and without a known defect |
 | Port compared with GRBL 1.1h | **Same first error** on 245 recorded programs |
 | Upstream build, as published | **Failed**: MSB3644, no .NET Framework 4.0 reference assemblies |
@@ -58,7 +58,7 @@ Newest first. Each entry gives the objective, files changed, results and decisio
 - **Results:** 1 million moves are drawn in 0.37 s. Details are in `docs/planning/phases/03-viewer.md`.
 - **Decisions:** R1 to R3 are accepted, because the project owner started the phase.
 - **Checked by the project owner:** the application on macOS. A comparison with the original showed that power was not
-  visible in the preview; this is corrected.
+  visible in the preview, and that Fit and zoom showed the wrong part on a Retina screen. Both are corrected.
 - **No automatic test:** the file dialog, drag and drop, pinching.
 
 ### 2026-12-31 — Phase 02C: Parser corrections (complete)

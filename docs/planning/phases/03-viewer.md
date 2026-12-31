@@ -146,7 +146,7 @@ not mirrored, the size is 21.6 × 25.6 mm, zoom and drag work, and dark mode is 
 
 ## Results
 
-On macOS ARM64: the build has 0 warnings, and 452 tests passed, 35 of them new in `Desktop.Tests`. The project owner opened the application on
+On macOS ARM64: the build has 0 warnings, and 455 tests passed, 38 of them new in `Desktop.Tests`. The project owner opened the application on
 macOS and confirmed that it looks good. The automatic tests use a screen in memory.
 
 | Check with 1 million moves | Result |
@@ -158,6 +158,10 @@ macOS and confirmed that it looks good. The automatic tests use a screen in memo
 **Corrected after the first check:** the project owner saw that all lines looked equally strong and that the eye of the fish was missing,
 unlike in the original. Weak lines started at a clearly visible color, moves without the laser crossed the eye in blue, and lines were half as
 wide as intended on Retina screens. A test now compares the eye with the body around it.
+
+**Corrected after the second check:** on a Retina screen, the view showed only the top left quarter of the picture at double size. So Fit and
+loading showed the wrong part, and zooming seemed to start from the lower right. `DrawImage` without a source area takes too small a part of
+a bitmap with more than 96 dpi. The window tests had only used normal resolution; one now checks 1, 1.5 and 2 times.
 
 Differences from the plan:
 

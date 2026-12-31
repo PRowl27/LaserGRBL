@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Styling;
@@ -72,6 +73,56 @@ public class MainWindowTests(HeadlessSession session)
             Assert.True(ColorsOf(window, view).Count > 3);
         }
         finally { window.Close(); }
+    });
+
+    [Theory] // 2 is a Retina screen
+    [InlineData(1)]
+    [InlineData(1.5)]
+    [InlineData(2)]
+    public Task Picture_IsWhereTheViewSaysAtEveryResolution(double scaling) => session.Run(async () =>
+    {
+        Application.Current!.RequestedThemeVariant = ThemeVariant.Light;
+        (MainWindow window, ToolpathView view) = await OpenSample();
+        try
+        {
+            window.SetRenderScaling(scaling);
+            window.CaptureRenderedFrame()?.Dispose();
+            await view.Drawing;
+            AssertDrawnAreaIsInPlace(); // fitted
+
+            Point pointer = view.TranslatePoint(new Point(300, 200), window)!.Value;
+            window.MouseWheel(pointer, new Vector(0, -2));
+            AssertDrawnAreaIsInPlace(); // the last picture, scaled
+            await view.Drawing;
+            AssertDrawnAreaIsInPlace();
+        }
+        finally { window.Close(); }
+
+        //The body of the fish has a sharp edge at its right end, X10.8, around Y1
+        void AssertDrawnAreaIsInPlace()
+        {
+            using WriteableBitmap image = window.CaptureRenderedFrame()!;
+            using ILockedFramebuffer frame = image.Lock();
+            Assert.Equal(Math.Round(window.Bounds.Width * scaling), frame.Size.Width, 1.0);
+            Point corner = view.TranslatePoint(default, window)!.Value;
+            Assert.True(Reddish(9, 1.5) > 0.2, "nothing burned inside the fish");
+            Assert.Equal(0, Reddish(11.6, 1.5));
+            Assert.Equal(0, Reddish(8, -10));
+
+            double Reddish(double x, double y) // the part of an area of 0.6 x 0.6 mm
+            {
+                int count = 0, red = 0;
+                for (int py = Pixel(corner.Y + view.View.ToPixelY(y + 0.3)); py <= Pixel(corner.Y + view.View.ToPixelY(y - 0.3)); py++)
+                    for (int px = Pixel(corner.X + view.View.ToPixelX(x - 0.3)); px <= Pixel(corner.X + view.View.ToPixelX(x + 0.3)); px++, count++)
+                    {
+                        var c = Color.FromUInt32((uint)Marshal.ReadInt32(frame.Address, py * frame.RowBytes + 4 * px));
+                        if (frame.Format == PixelFormat.Rgba8888) c = new Color(c.A, c.B, c.G, c.R);
+                        if (c.R > c.G + 60) red++;
+                    }
+                return (double)red / count;
+            }
+            int Pixel(double position) => (int)(position * scaling);
+        }
     });
 
     [Fact]

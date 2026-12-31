@@ -158,7 +158,8 @@ public class ToolpathView : Control
             return;
 
         double change = view.Scale / picture.View.Scale;
-        context.DrawImage(picture.Bitmap, new Rect(view.OriginX - picture.View.OriginX * change, view.OriginY - picture.View.OriginY * change,
+        // The part of the bitmap is stated because the short form shows only a quarter of it on a Retina screen
+        context.DrawImage(picture.Bitmap, new Rect(picture.Bitmap.Size), new Rect(view.OriginX - picture.View.OriginX * change, view.OriginY - picture.View.OriginY * change,
             picture.Size.Width * change, picture.Size.Height * change));
     }
 
@@ -212,7 +213,8 @@ public class ToolpathView : Control
 
     private static WriteableBitmap? Draw(ToolpathRenderer renderer, PixelSize pixels, double ratio, ViewTransform view, bool dark, CancellationToken cancel)
     {
-        var bitmap = new WriteableBitmap(pixels, new Vector(96 * ratio, 96 * ratio), PixelFormat.Bgra8888, AlphaFormat.Premul);
+        var bitmap = new WriteableBitmap(pixels, new Vector(96, 96), // so that its Size is in pixels
+             PixelFormat.Bgra8888, AlphaFormat.Premul);
         try
         {
             using ILockedFramebuffer frame = bitmap.Lock();
