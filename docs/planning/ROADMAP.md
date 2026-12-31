@@ -1,124 +1,143 @@
 # Cross-platform port roadmap
 
-**Objective:** Port LaserGRBL to native macOS Apple Silicon and Linux, while preserving Windows support where feasible. Build a maintainable fork, preserve upstream behavior and existing G-code compatibility, and minimize unnecessary divergence.
+**Objective:** port LaserGRBL to native macOS Apple Silicon and Linux and keep Windows support where feasible. Build a
+maintainable fork, preserve upstream behavior and G-code compatibility, and avoid unnecessary divergence.
 
-## Initial success criteria (v0.1)
+**Revised 2026-12-31.** This version replaces the earlier phases 02C to 07.
 
-1.  Launch natively on macOS and Linux.
-2.  Detect a supported Genmitsu / GRBL v1.1 controller.
-3.  Connect to GRBL.
-4.  Load an existing `.nc` file.
-5.  Display its toolpath.
-6.  Execute it with verified pause and stop functionality under human-controlled hardware validation.
+## How to use these plans
 
-## Non-goals for initial release
+The hard decisions are made here and in the phase plans, so that implementing a phase means following its steps in
+order. When implementing:
 
-- Firmware changes.
-- Non-GRBL controller support unless separately approved.
-- Cloud or mobile control.
-- Unnecessary feature redesign.
-- Physical hardware automation.
-- Complete feature parity before the minimum usable application works.
+1. Read `AGENTS.md`, this file and the plan of the assigned phase. A plan names every other section it needs.
+2. Do the steps in order. Each step ends with a check. Do not start the next step while that check fails.
+3. If the source, a test or a library contradicts the plan, stop that step. Report it and propose the smallest change to
+   the plan. Do not work around it.
+4. Record results in `MIGRATION.md`, set the status below, and stop at the end of the phase.
 
-## Proposed phases
+Facts in the plans are marked where the source matters: **run** means seen when running the original, GRBL or a test
+program; **source** means read in the code. Unmarked design statements are decisions.
 
-| Phase | Scope | Status |
+## Phases
+
+| Phase | Result | Status |
 |---|---|---|
-| 01 — Feasibility | Repository and dependency audit | **Complete** — see `docs/planning/PORTING_AUDIT.md` |
-| 01B — Upstream, framework and architecture decisions | Confirm upstream baseline, select target framework, accept architecture | **Complete** — upstream baseline `1f9337b`, target framework `net11.0`, and `docs/architecture/decisions/0001-incremental-port.md` accepted 2026-12-30 |
-| 02A — Portable build and test foundation | New projects build and tests execute on macOS ARM64 | **Complete** — see `docs/planning/MIGRATION.md` |
-| 02B — G-code parsing and regression tests | Existing `.nc` files parse with regression tests | **Complete** — see `docs/planning/phases/02b-gcode-parsing.md` |
-| 02C — GRBL response parsing | Protocol fixtures pass without hardware | **Pending** |
-| 02D — Protocol state and emulator integration | Controller state and modal information | **Pending** |
-| 03 — Native desktop shell | Application launches natively on the primary target | **Pending** |
-| 04 — Serial integration and simulated connection | Simulated transport, controller connection and status | **Pending** |
-| 05 — Minimum usable application | Existing G-code, preview, streaming, pause, stop, origin and jogging | **Pending** |
-| 06 — Daily-driver functionality | Raster, SVG, power/speed controls, settings and custom buttons | **Pending** |
-| 07 — Packaging, parity and validation | Platform matrix, packaging and human-supervised hardware validation | **Pending** |
+| 01 — Feasibility | Repository and dependency audit | **Complete**: `PORTING_AUDIT.md` |
+| 01B — Baseline and architecture | Upstream baseline `1f9337b`, `net11.0`, incremental port | **Complete** |
+| 02A — Build and test foundation | Portable projects that build and test | **Complete**: `MIGRATION.md` |
+| 02B — G-code parsing | The original's parser, with regression tests | **Complete**: `phases/02b-gcode-parsing.md` |
+| [02C — Parser corrections](phases/02c-parser-corrections.md) | Known parsing errors fixed; tests run automatically | Pending |
+| [03 — Viewer](phases/03-viewer.md) | Opens a file and shows its toolpath, size and time | Pending |
+| [04 — Controller protocol](phases/04-controller-protocol.md) | Understands everything GRBL 1.1 says; talks to a simulated GRBL | Pending |
+| [05 — Job control](phases/05-job-control.md) | Sends, pauses and stops a job in simulation | Pending |
+| [06 — Connection and operation](phases/06-connection-and-operation.md) | Serial port, jogging, origin, framing, saved settings | Pending |
+| [v0.1 — First release](phases/v0.1-release.md) | Packages, then a hardware test run by the project owner | Pending |
+| [07 — Raster import](phases/07-raster-import.md) | Images become G-code | Pending |
+| [08 — SVG import](phases/08-svg-import.md) | Drawings become G-code | Pending |
+| [09 — Everyday functions](phases/09-everyday-functions.md) | Live power and speed, custom buttons, resume, Windows package | Pending |
 
-This ordering is a proposed decomposition of the original four-phase plan, not a commitment to rewrite or an estimate of elapsed time.
+Each phase needs the one before it, with two exceptions: 03 and 04 both need only 02C, and 08 does not need 07.
 
-## Phase 01 — Feasibility (complete)
+**Why this order:** the corrected parser comes first because preview, framing and the checks before a job all use it. The
+viewer is useful without a machine. Protocol and job control are finished in simulation before any code can open a real
+port.
 
-Findings are recorded in `docs/planning/PORTING_AUDIT.md` with evidence. Blockers are recorded in
-`docs/planning/RISKS.md`.
+## Success criteria for v0.1
 
-**What Phase 01 established:**
+| # | Criterion | Delivered by |
+|---|---|---|
+| 1 | Launches natively on macOS and Linux | 03, v0.1 |
+| 2 | Recognizes a Genmitsu or other GRBL 1.1 controller | 04, 06 |
+| 3 | Connects to it | 06 |
+| 4 | Loads an existing `.nc` file | 02B, 02C |
+| 5 | Displays its toolpath | 03 |
+| 6 | Runs it, with pause and stop verified on hardware under human control | 05 in simulation, v0.1 on hardware |
 
-- Upstream reference: `origin` = fork, `upstream` = arkypita/LaserGRBL. No submodule. `LaserGRBL/` is identical to
-  the baseline.
-- Baseline build: fails on macOS as published, because the .NET Framework 4.0 reference assemblies are missing. The
-  source compiles with Mono's reference assemblies.
-- Native skeleton: `lasergrbl-native/` builds (Avalonia 12.2.2 on macOS ARM64). At that point it contained no upstream
-  code.
-- Emulator: `Grblv11Emulator` covers part of GRBL 1.1. It has a usable interface for tests but runs only on Windows.
-- Upstream test project: Windows only, with 4 test methods; not referenced from `LaserGRBL.sln`.
-- Hardware: **not connected**; no commands sent to physical GRBL.
+## Decisions
 
-**Still open:** UI framework, serial library, settings format and imaging. They are listed in
-`docs/planning/PORTING_AUDIT.md` §14.
+**Accepted** by the project owner: `net11.0`, ADR 0001 (incremental port), the phase order above, fixing the parsing
+errors before the viewer, a simulated GRBL instead of the original's emulator, automatic tests on GitHub, and an open list
+of postponed features.
 
-## Phase 02 — Backend migration
+**Recommended.** The plans are written on the basis of these. The project owner can confirm or change them before the
+phase in the last column starts.
 
-Phase 02 is deliberately split into smaller milestones so that each is independently verifiable and
-so that the application can be built incrementally without a wholesale rewrite.
+| # | Subject | Recommendation | Reason | Phase |
+|---|---|---|---|---|
+| R1 | User interface | Avalonia 12.2.2, already in the project | Builds here, and a window test without a screen passed (run). The alternative is one interface per system. | 03 |
+| R2 | Drawing | SkiaSharp 3.119.4 into a bitmap, on a background thread | Avalonia already brings it. 1 million lines take 0.26 s (run). | 03 |
+| R3 | View models | Written by hand, no MVVM package | Few screens; avoids a dependency | 03 |
+| R4 | Serial library | `System.IO.Ports` 11.0.1 | Opens, reads, writes and closes correctly through a virtual terminal on this Mac (run). Published by Microsoft with macOS and Linux parts. | 06 |
+| R5 | Error during a job | Stop the job | The original only counts errors and keeps going, so the rest is burned from a wrong position | 05 |
+| R6 | Stop | Pause first, reset when the machine stands still, then restore the origin. No question first. | In simulation this kept the position in 9 of 9 runs. The original's Abort finishes the buffered moves with the laser on (3 of 3). | 05 |
+| R7 | Laser mode off (`$32=0`) | Refuse to start a job | A pause then leaves the laser burning in place (3 of 3 in simulation), and `$32=0` is GRBL's default | 05 |
+| R8 | End of a job | `M5`, then `G0 X0 Y0`. No Z move. | The original also sends `Z0`, which can drive a head into the work | 05 |
+| R9 | Lines GRBL would refuse | Do not start the job; show the lines | With R5 the job would stop in the middle | 05 |
+| R10 | Settings | JSON file in the user's application data folder, separate from the original's | The original's format was removed from .NET | 06 |
+| R11 | Laser-on framing | `M4` at 3%, as an ordinary job | `M4` switches off at standstill, and Pause and Stop work | 06 |
+| R12 | SVG import | New reader that follows the SVG standard | 12 errors of the original confirmed by running it, among them burning hidden layers | 08 |
+| R13 | macOS signature | Ad-hoc signature, no Apple notarization at first | Notarization needs a paid Apple account | v0.1 |
 
-- **02A — Foundation (complete):** portable build and test foundation. Establish a portable Core project
-  targeting the selected supported framework, create the smallest useful test project referencing
-  Core, establish a reproducible build and test command, add one minimal infrastructure test,
-  confirm the project builds and the test executes on macOS ARM64.
-- **02B — G-code parsing (complete):** migrate only the parser and necessary data structures. Establish
-  behavioral regression tests. Plan and results: `docs/planning/phases/02b-gcode-parsing.md`.
-- **02C — GRBL response parsing:** parse `ok`, errors, alarms and status messages.
-- **02D — Protocol state and emulator integration:** track controller state and modal information;
-  characterize and integrate the emulator.
+R5 to R9 and R11 differ from the original on purpose. They are the changes to controller behavior that `AGENTS.md`
+requires approval for.
 
-Only after those would command streaming, controller connection and UI integration be attempted.
+## Target machine
 
-## Phase 03 — Native desktop shell
+Genmitsu Cubiko with the 5.5 W laser attachment, stated by the project owner on 2026-12-31. It is a CNC mill that can carry a laser. None of
+the following was verified on the machine.
 
-- Establish a cross-platform UI and native ARM64 launch.
+| Subject | Reported by the manufacturer | Meaning for the plans |
+|---|---|---|
+| Firmware | GRBL 1.1h, 32 bit, with the manufacturer's own versions (latest V45.2) | `$I` and the greeting may differ from standard GRBL. Get the real text before Phase 04. |
+| Connection | USB with a CH340 chip, 115200 baud | The default baud rate fits |
+| Highest speed | 2000 mm/min | The sample file runs at exactly this speed |
+| Spindle | 10,000 rpm | **`$30` may be 10000 and not 1000.** Then `S500` is 5% power, not 50%. Read `$30` before running the sample. |
+| Laser mode | For its 5.5 W kits: `$32=1` with the laser, `$32=0` with the spindle | `$32=0` is likely when the laser has just been fitted, so R7 matters here |
+| Mode on the machine | "CNC Mode" must be selected before using the laser | First step of the hardware test |
+| Z axis | It has one, unlike most lasers | Supports R8: no Z move at the end of a job |
+| Limit switches and housing sensor | Present | Alarms and the `Door` state can occur in normal use |
 
-## Phase 04 — Serial integration and simulated connection
+Sources, read on 2026-12-31: <https://docs.sainsmart.com/article/8f6ypseduj-cubiko>; the instruction manual
+<https://genmitsu.s3.us-east-1.amazonaws.com/101-60-CUBK/Cubiko_Instruction_EN_DE_JP_250427.pdf>, through a search summary only; and
+search summaries of the manuals of the 5.5 W laser kits for other Genmitsu machines.
 
-- Simulated transport, controller connection and status.
+## Open question for the project owner
 
-## Phase 05 — Minimum usable application
+The text that the controller prints for `$I` and `$$`, before Phase 04. Reading it is an action on hardware, so only the project owner does
+it. It also settles `$30`, `$32`, the travel (`$130` to `$132`) and homing (`$22`).
 
-- Existing G-code, preview, streaming, pause, stop, origin and jogging.
+The repository is public (stated by the project owner), so automatic tests on GitHub do not use paid minutes.
 
-## Phase 06 — Daily-driver functionality
+## Postponed features
 
-- Raster, SVG, power/speed controls, settings and custom buttons.
+Not planned before 09 is complete. This list exists so that nothing disappears silently.
 
-## Phase 07 — Packaging, parity and validation
+| Feature of the original | Reason |
+|---|---|
+| WiFi, Telnet and WebSocket connections, WiFi setup | USB first. The connection type in 04 allows adding it. |
+| Marlin, Smoothieware and VigoWork controllers | Outside the objective of v0.1 |
+| Vendor functions for Ortur, Longer and Aufero; firmware flashing; CH340 driver installer | Specific to Windows or to one vendor |
+| 3D (OpenGL) preview, live color of executed lines | The 2D view covers the need |
+| Centerline tracing | Needs a macOS and Linux build of AutoTrace; the original ships a Windows program |
+| Translations | Text is kept in one place so that they can be added |
+| Material database, usage statistics, laser-life counter, Telegram, sounds | Not needed to run a job |
+| Auto-cooling, repeating a job, several passes, multi-machine start | After job control has proved itself |
+| Hotkeys, color schemes, project files (`.lps`) | `.lps` uses the removed storage format |
+| Reading settings and buttons of the Windows version | Same reason |
 
-- Remaining features, platform builds, packaging and hardware validation.
+## Non-goals
+
+Firmware changes, cloud or mobile control, redesign without need, and any automatic operation of physical hardware.
 
 ## Phase gates
 
-- **Feasibility:** evidence-backed audit, blockers, proposed architecture and next phase.
-- **Backend:** portable components build and relevant tests pass.
-- **Desktop shell:** application launches natively on the primary target.
-- **Protocol:** emulator-backed tests verify supported behavior.
-- **Minimum application:** end-to-end simulated workflow passes; physical execution remains separately gated.
-- **Distribution:** platform matrix, packaging and human-supervised hardware validation documented.
+| Gate | Needed to pass |
+|---|---|
+| Every phase | Its acceptance criteria are met or reported as not met; the solution builds with 0 warnings; all tests pass; `LaserGRBL/` is unchanged; documents are updated |
+| 03 | The project owner has opened the application and confirmed what it shows |
+| 04, 05 | Tests pass against recorded answers and against the simulated GRBL |
+| 06 | The whole operation works against the simulated GRBL. No real port has been opened. |
+| v0.1 | The project owner has approved and carried out the hardware procedure |
 
-Detailed acceptance criteria belong in individual phase documents. Record actual status in `MIGRATION.md`.
-
-## Recommended implementation sequence
-
-1.  **Confirm upstream and Git strategy.** Keep the fork as `origin` and add the original LaserGRBL
-    repository as `upstream`. Do not introduce a submodule.
-2.  **Choose a supported target framework with evidence.**
-3.  **Get one portable project and one test project working.**
-4.  **Migrate G-code parsing.**
-5.  **Migrate GRBL response parsing.**
-6.  **Characterize and integrate the emulator.**
-7.  **Build the native UI around verified components.**
-8.  **Introduce serial communication later.**
-
-The biggest mistake at this point would be to ask the agent to "make LaserGRBL compile on modern
-.NET." It could spend days producing compatibility shims and conditional compilation around a UI
-that is ultimately being replaced. Instead, build the native application one verified capability at
-a time, retaining the original application's behavior wherever it makes sense.
+Automated work never opens a real port. Only the hardware procedure in the v0.1 plan does, and a person carries it out.
