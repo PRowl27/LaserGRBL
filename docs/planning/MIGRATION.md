@@ -4,9 +4,14 @@
 
 ## Current status
 
-Phase 01 (feasibility and repository audit) is complete. Findings are recorded in
-[`PORTING_AUDIT.md`](PORTING_AUDIT.md) with evidence. Blockers are recorded in
-[`RISKS.md`](RISKS.md).
+**Phase 01 — feasibility: complete.** Findings are recorded in `docs/planning/PORTING_AUDIT.md` with
+evidence. Blockers are recorded in `docs/planning/RISKS.md`.
+
+**Phase 02A — Foundation: complete.** The portable build and test foundation is established. The
+`Core` project builds and the test executes natively on macOS ARM64. Findings are recorded in
+`docs/development/building.md`.
+
+**Phase 02B — G-code parsing: not started.**
 
 No migration code has been written. No wholesale rewrite has begun. No dependencies have been
 installed or upgraded. No hardware has been connected. No commands have been sent to a physical
@@ -14,9 +19,8 @@ GRBL controller.
 
 ## Handoff
 
-- **Current phase:** Phase 01 — feasibility (complete).
-- **Next action:** Phase 02A — establish the smallest reliable portable build and testing
-  foundation (see `docs/planning/ROADMAP.md`).
+- **Current phase:** Phase 02A — Foundation (complete).
+- **Next action:** Phase 02B — G-code parsing and regression tests.
 - **Blockers:** `.NET Framework 4.0` cannot build on macOS (missing reference assemblies);
   WinForms has no macOS/Linux implementation; Win32 P/Invoke and registry access must be split by
   platform. All are confirmed, not assumed.
@@ -26,27 +30,31 @@ GRBL controller.
 
 ### Date / revision
 
-- Phase: 01 — Feasibility (complete).
+- Phase: 02A — Foundation (complete).
 - Branch: `port-to-native`.
-- Objective: Verify source, dependencies, build requirements, emulator and migration strategy.
-- Files changed: `docs/planning/PORTING_AUDIT.md`, `docs/architecture/overview.md`,
-  `docs/development/building.md`, `docs/planning/MIGRATION.md`, `docs/planning/RISKS.md`,
-  `docs/planning/ROADMAP.md`.
+- Objective: Establish a portable Core project targeting the selected supported framework, create
+  the smallest useful test project referencing Core, establish a reproducible build and test
+  command, add one minimal infrastructure test, confirm the project builds and the test executes
+  on macOS ARM64.
+- Files changed: `lasergrbl-native/src/Core/Foundation.cs`,
+  `lasergrbl-native/tests/Core.Tests/Core.Tests.csproj`,
+  `lasergrbl-native/tests/Core.Tests/FoundationTests.cs`.
 - Commands and results: see `docs/development/building.md`.
-- Tests: see `docs/testing/strategy.md` — none run (hardware not authorized; emulator has no test
-  hook).
-- Decisions: none accepted. `net11.0` + Avalonia 12.2.2 is a working proposal only.
+- Tests: 1 infrastructure test passed (`CoreProjectIsBuildableAndReferenced`).
+- Decisions: `net11.0` + Avalonia 12.2.2 is the working proposal. No framework was accepted.
 - Blockers: `.NET Framework 4.0` build failure; WinForms; Win32 P/Invoke; registry access.
-- Next action: Phase 02A backend migration.
+- Next action: Phase 02B — G-code parsing and regression tests.
 
 ## Verification summary
 
 | Check | Result |
 |---|---|
-| Repository state | `port-to-native`, HEAD `82efe07`, 751 `.cs` files in `LaserGRBL/`. |
+| Repository state | `port-to-native`, HEAD `46eca0b`, 751 `.cs` files in `LaserGRBL/` + 3 in `lasergrbl-native/`. |
 | Upstream reference | **Tracked** — `origin` = fork, `upstream` = arkypita/LaserGRBL. No submodule. |
 | Baseline build | **FAILED** — `.NET Framework 4.0` reference assemblies not found. |
 | Native skeleton build | **SUCCEEDED** — `Desktop.csproj` builds (Avalonia 12.2.2 on macOS ARM64). |
+| Portable Core build | **SUCCEEDED** — `Core.csproj` builds (net11.0). |
+| Test execution | **PASSED** — 1 test, 0 failed, on macOS ARM64 (net11.0). |
 | Emulator | **Verified present** — `Grblv11Emulator` implements the full GRBL v1.1 protocol. |
 | Test project | **Placeholder** — `netcoreapp3.1` + `UseWindowsForms=true`, not referenced from `.sln`. |
 | Hardware | **Not connected.** No commands sent to physical GRBL. |
@@ -55,15 +63,17 @@ GRBL controller.
 
 ### Date / revision
 
-- Phase: 02A — Foundation.
+- Phase: 02A — Foundation (complete).
 - Branch: `port-to-native`.
 - Objective: Establish a portable Core project targeting the selected supported framework, create
   the smallest useful test project referencing Core, establish a reproducible build and test
   command, add one minimal infrastructure test, confirm the project builds and the test executes
   on macOS ARM64.
-- Files changed: to be recorded at commit time.
-- Commands and results: to be recorded at commit time.
-- Tests: to be recorded at commit time.
-- Decisions: to be recorded at commit time.
-- Blockers: to be recorded at commit time.
-- Next action: to be recorded at commit time.
+- Files changed: `lasergrbl-native/src/Core/Foundation.cs`,
+  `lasergrbl-native/tests/Core.Tests/Core.Tests.csproj`,
+  `lasergrbl-native/tests/Core.Tests/FoundationTests.cs`.
+- Commands and results: see `docs/development/building.md`.
+- Tests: 1 infrastructure test passed (`CoreProjectIsBuildableAndReferenced`).
+- Decisions: `net11.0` + Avalonia 12.2.2 is the working proposal. No framework was accepted.
+- Blockers: `.NET Framework 4.0` build failure; WinForms; Win32 P/Invoke; registry access.
+- Next action: Phase 02B — G-code parsing and regression tests.

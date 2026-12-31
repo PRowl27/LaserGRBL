@@ -1,8 +1,27 @@
 # Risk register
 
-**Status: Verified by inspection on macOS ARM64 (dotnet 11.0.101).** Supersedes the "Unverified /
+**Status: Phase 01 — feasibility complete. Phase 02A — Foundation complete.** Supersedes the "Unverified /
 Open" statuses below, which were carried over from the prior audit and are not independently
 verified.
+
+## Phase 02A results
+
+Phase 02A established the portable build and test foundation. Results:
+
+| Check | Result |
+|---|---|
+| Portable Core project | **SUCCEEDED** — `lasergrbl-native/src/Core/Core.csproj` builds (net11.0). |
+| Test project | **SUCCEEDED** — `lasergrbl-native/tests/Core.Tests/Core.Tests.csproj` builds. |
+| Test execution | **PASSED** — 1 test, 0 failed, on macOS ARM64 (net11.0). |
+
+**Files added:**
+- `lasergrbl-native/src/Core/Foundation.cs` — portable foundation marker.
+- `lasergrbl-native/tests/Core.Tests/Core.Tests.csproj` — test project referencing `Core`.
+- `lasergrbl-native/tests/Core.Tests/FoundationTests.cs` — minimal infrastructure test.
+
+**Caveat:** this verifies the build and test infrastructure only. It does **not** verify any
+migrated behavior, because Phase 02A does not migrate `GrblCore`. Cross-compilation alone does not
+prove runtime compatibility — the test is an infrastructure test, not a behavioral test.
 
 ## Hypothesis policy
 

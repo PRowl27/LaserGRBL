@@ -29,7 +29,26 @@ cost without adding capability at this stage.
 not independently verified against the upstream repository contents; the upstream revision must be
 confirmed by running `git log upstream/master --oneline -10` before relying on it.
 
-## 1.2 Baseline build result (Verified — FAILED)
+## 1.2 Phase 02A — Foundation (complete)
+
+Phase 02A established the portable build and test foundation. Results:
+
+| Check | Result |
+|---|---|
+| Portable Core project | **SUCCEEDED** — `lasergrbl-native/src/Core/Core.csproj` builds (net11.0). |
+| Test project | **SUCCEEDED** — `lasergrbl-native/tests/Core.Tests/Core.Tests.csproj` builds. |
+| Test execution | **PASSED** — 1 test, 0 failed, on macOS ARM64 (net11.0). |
+
+**Files added:**
+- `lasergrbl-native/src/Core/Foundation.cs` — portable foundation marker.
+- `lasergrbl-native/tests/Core.Tests/Core.Tests.csproj` — test project referencing `Core`.
+- `lasergrbl-native/tests/Core.Tests/FoundationTests.cs` — minimal infrastructure test.
+
+**Caveat:** this verifies the build and test infrastructure only. It does **not** verify any
+migrated behavior, because Phase 02A does not migrate `GrblCore`. Cross-compilation alone does not
+prove runtime compatibility — the test is an infrastructure test, not a behavioral test.
+
+## 1.3 Baseline build result (Verified — FAILED)
 
 ```
 $ dotnet build LaserGRBL/LaserGRBL.csproj -v minimal

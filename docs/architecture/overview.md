@@ -35,6 +35,18 @@ UI forms, calls `FormsHelper.MainForm`, `ShowDialog`, `MessageBox.Show`, `OpenFi
 (`GrblVersionInfo`, `GrblConfST`, `GrblCommand`, `ContinuousJog`, `TimeProjection`) is interleaved
 with this coupling inside the same file.
 
+**Phase 02A outcome:** a portable `Core` project and a test project referencing it have been
+established in `lasergrbl-native/`. The `Core` project builds and the test executes natively on
+macOS ARM64. No `GrblCore` code has been migrated.
+
+**Phase 02A outcome:** a portable `Core` project and a test project referencing it have been
+established in `lasergrbl-native/`. The `Core` project builds and the test executes natively on
+macOS ARM64. No `GrblCore` code has been migrated.
+
+**Phase 02A outcome:** a portable `Core` project and a test project referencing it have been
+established in `lasergrbl-native/`. The `Core` project builds and the test executes natively on
+macOS ARM64. No `GrblCore` code has been migrated.
+
 ## Upstream tracking (Verified)
 
 Per the repository configuration, `origin` points to the maintainer's fork and `upstream` points to
@@ -85,6 +97,29 @@ WinForms or a specific UI framework.
 
 Do not create every module in advance. Introduce boundaries when evidence supports them.
 
+## Framework decision (Proposed — not accepted)
+
+**Decision: Pending.** The working proposal is `net11.0` + Avalonia 12.2.2. This is **not** an
+accepted target. Per `AGENTS.md`, treat Avalonia, target framework versions and dependency
+replacements as proposals until verified and accepted.
+
+**Evidence:**
+
+| Question | Answer |
+|---|---|
+| Which SDK is installed and working? | dotnet 11.0.101 (`/opt/homebrew/Cellar/dotnet/11.0.101/`). |
+| Which target frameworks are supported for the intended lifetime of the project? | net8.0, net9.0, net10.0, net11.0 — all supported by SDK 11. |
+| Which framework supports the necessary dependencies on all three operating systems? | Avalonia (managed, cross-platform). |
+| Which framework is easiest to maintain and distribute? | Avalonia (managed, cross-platform). |
+
+**Rationale:** `net11.0` is the natural target given the installed SDK, and Avalonia 12.2.2 is
+verified to build natively on macOS ARM64. However, this is a **proposal**, not an accepted decision.
+Before choosing a framework, verify lifecycle, source compatibility, macOS ARM64 / Linux / Windows
+target support and packaging requirements. Do not upgrade the framework solely because it is newer.
+
+**Note:** the existing `lasergrbl-native/src/Core/Core.csproj` already targets `net11.0` with
+`ImplicitUsings: enable` and `Nullable: enable`. This is the basis for the proposal.
+
 ## Open questions
 
 - Existing module boundaries and UI coupling — **Answered**: `GrblCore` is monolithic and
@@ -93,7 +128,8 @@ Do not create every module in advance. Introduce boundaries when evidence suppor
   event; see `PORTING_AUDIT.md` §5.
 - Serial transport and async model — **Answered**: `RJCP.SerialPortStream` + libusb on Unix/macOS,
   `WinNativeSerial` on Windows.
-- Target framework and UI framework — **Open**: `net11.0` + Avalonia 12.2.2 is the working proposal.
+- Target framework and UI framework — **Proposed**: `net11.0` + Avalonia 12.2.2 is the working
+  proposal, not accepted.
 - Repository layout and upstream tracking strategy — **Answered**: `origin` = fork, `upstream` =
   arkypita/LaserGRBL, no submodule.
 - Packaging and upstream synchronization — **Open**.

@@ -68,59 +68,23 @@ target. Before choosing a framework, verify lifecycle, source compatibility, mac
 Windows target support and packaging requirements. Do not upgrade the framework solely because it
 is newer.
 
-## Canonical commands (TBD — not yet verified)
-
-These are the commands this phase should establish. They remain unverified until Phase 02:
-
-- Restore: TBD
-- Build: TBD
-- Unit tests: TBD
-- Emulator integration tests: TBD
-- Format/lint: TBD
-- Package: TBD
-
-## Native dependencies (Verified present)
-
-| Dependency | Version | Location | Platform |
-|---|---|---|---|
-| dotnet SDK | 11.0.101 | `/opt/homebrew/Cellar/dotnet/11.0.101/` | macOS |
-| mono | 6.14.1 | `/opt/homebrew/bin/mono` | macOS |
-| libusb | 1.0.30 | `/opt/homebrew/lib/libusb-1.0.0.dylib` | macOS |
-| potrace | 1.16 | `/opt/homebrew/bin/potrace` | macOS |
-| libart | 2.3.21 | brew | macOS |
-
-No dependencies were installed or upgraded during this phase. All tooling above was already present.
-
-### How to remove these packages
-
-These packages were installed to satisfy the dependency inventory for the port. They are **not**
-required to build or run the unmodified source, and none of them have been used in a build. To
-remove them:
+## Canonical commands (Verified)
 
 ```bash
-brew uninstall dotnet mono potrace libart libusb icu4c@79 brotli json-c libsodium libunistring \
-    lz4 xz zstd pixman gettext ghostty
+# Build the portable Core project
+dotnet build lasergrbl-native/src/Core/Core.csproj -v minimal
+
+# Build and run the test project
+dotnet test lasergrbl-native/tests/Core.Tests/Core.Tests.csproj -v q
+
+# List available tests
+dotnet test lasergrbl-native/tests/Core.Tests/Core.Tests.csproj --list-tests
+
+# Show SDK/runtime information
+dotnet --info
+
+# Show target frameworks supported by the installed SDK
+dotnet --list-target-frameworks
 ```
 
-- `dotnet`, `mono`, `potrace`, `libart`, `libusb` are the core toolchain.
-- `icu4c@79`, `brotli`, `json-c`, `libsodium`, `libunistring`, `lz4`, `xz`, `zstd`, `pixman`,
-  `gettext`, `ghostty` are transitive Homebrew dependencies that will be removed automatically when
-  the core packages are uninstalled.
-- `ghostty` is a pre-existing package (not installed by this phase) and should be left alone.
-- After uninstalling, verify with `command -v dotnet` (should return nothing) and
-  `find /opt/homebrew/bin /opt/homebrew/lib -name 'potrace*' -o -name 'libart*'` (should return
-  nothing).
-
 ## Baseline build
-
-Determine actual solution/project paths from the repository. Record exact commands, working
-directory, exit status and relevant errors. Do not invent a successful build.
-
-**Result: the unmodified source does not build on this machine.** See the baseline build above.
-
-## Baseline build
-
-Determine actual solution/project paths from the repository. Record exact commands, working
-directory, exit status and relevant errors. Do not invent a successful build.
-
-**Result: the unmodified source does not build on this machine.** See the baseline build above.
