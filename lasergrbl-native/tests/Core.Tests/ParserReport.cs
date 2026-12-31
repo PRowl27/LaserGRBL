@@ -26,12 +26,6 @@ namespace Core.Tests
         public decimal MaxRateX = 4000;
         public bool SupportPWM = true;
 
-        /// <summary>A commented-out line to restore before reading the file.</summary>
-        public string Restore = "";
-
-        /// <summary>Report the totals but not every command.</summary>
-        public bool SummaryOnly;
-
         public ParserCase(string name)
         {
             Name = name;
@@ -77,9 +71,8 @@ namespace Core.Tests
             new ParserCase("arc-from-zero"),
             new ParserCase("vector-job"),
 
-            // A real raster job, from sample_gcode. As supplied, its only feed rate is commented out.
-            new ParserCase("sailfish_point") { SummaryOnly = true },
-            new ParserCase("sailfish_point-with-feed") { File = "sailfish_point.nc", Restore = "G0 X-16 Y-16 F3000" },
+            // A real raster job, from sample_gcode
+            new ParserCase("sailfish_point"),
         };
     }
 
@@ -105,21 +98,18 @@ namespace Core.Tests
             Line(report, "power", file.Range.SpindleRange.ValidRange
                 ? Text(file.Range.SpindleRange.S.Min) + "\t" + Text(file.Range.SpindleRange.S.Max) : "invalid");
 
-            if (!c.SummaryOnly)
+            Line(report, Columns);
+            GrblCommand.StatePositionBuilder state = NewState(c.SupportPWM);
+            for (int i = 0; i < file.Count; i++)
             {
-                Line(report, Columns);
-                GrblCommand.StatePositionBuilder state = NewState(c.SupportPWM);
-                for (int i = 0; i < file.Count; i++)
-                {
-                    GrblCommand cmd = file[i];
-                    cmd.BuildHelper();
-                    Analyze(state, cmd, c.MaxRateX);
-                    Line(report, i + 1, Escape(cmd.Command), Escape(cmd.SerialData), Words(cmd), Flags(cmd, state), Modal(state),
-                        Text(state.X.Number), Text(state.Y.Number), Text(state.Z.Number), Text(state.F.Number), Text(state.S.Number),
-                        state.HasWCO ? Text(state.WcoX) + " " + Text(state.WcoY) + " " + Text(state.WcoZ) : "-",
-                        cmd.TimeOffset.Ticks, state.LastArcHelperResult == null ? "-" : Arc(state.LastArcHelperResult));
-                    cmd.DeleteHelper();
-                }
+                GrblCommand cmd = file[i];
+                cmd.BuildHelper();
+                Analyze(state, cmd, c.MaxRateX);
+                Line(report, i + 1, Escape(cmd.Command), Escape(cmd.SerialData), Words(cmd), Flags(cmd, state), Modal(state),
+                    Text(state.X.Number), Text(state.Y.Number), Text(state.Z.Number), Text(state.F.Number), Text(state.S.Number),
+                    state.HasWCO ? Text(state.WcoX) + " " + Text(state.WcoY) + " " + Text(state.WcoZ) : "-",
+                    cmd.TimeOffset.Ticks, state.LastArcHelperResult == null ? "-" : Arc(state.LastArcHelperResult));
+                cmd.DeleteHelper();
             }
             return report.ToString();
         }
@@ -252,21 +242,13 @@ namespace Core.Tests
         {
             string path = Path.Combine(folder, c.File);
             if (!File.Exists(path)) throw new FileNotFoundException("Missing fixture", path);
-#if !UPSTREAM
-            if (c.Restore.Length == 0)
-            {
-                var file = new GrblFile();
-                file.LoadFile(path, false, c.MaxRateX, c.SupportPWM);
-                return file;
-            }
+#if UPSTREAM
+            return LoadText(File.ReadAllText(path), c.MaxRateX, c.SupportPWM);
+#else
+            var file = new GrblFile();
+            file.LoadFile(path, false, c.MaxRateX, c.SupportPWM);
+            return file;
 #endif
-            string text = File.ReadAllText(path);
-            if (c.Restore.Length > 0)
-            {
-                if (!text.Contains("\n;" + c.Restore)) throw new InvalidDataException("The line to restore is not in " + path);
-                text = text.Replace("\n;" + c.Restore, "\n" + c.Restore);
-            }
-            return LoadText(text, c.MaxRateX, c.SupportPWM);
         }
 
 #if UPSTREAM
