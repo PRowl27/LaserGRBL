@@ -5,7 +5,6 @@
 ## Handoff
 
 - **Next action:** Phase 04, `docs/planning/phases/04-controller-protocol.md`, when the project owner asks for it.
-- **After the next push:** check that the window tests also pass on Linux and Windows.
 - **To confirm:** the recommended decisions R4 to R13 in `ROADMAP.md`, each before the phase named there.
 - **Target machine:** Genmitsu Cubiko with the 5.5 W laser attachment; see `ROADMAP.md`.
 - **Needed before Phase 04:** the text that its controller prints for `$I` and `$$`.
@@ -33,7 +32,7 @@ Checked 2026-12-31 on macOS 27.2, Apple Silicon. Commands are in `docs/developme
 |---|---|
 | Upstream source | `LaserGRBL/`, `LaserGRBL.Tests/` and `LaserGRBL.sln` are identical to `upstream/master` (`1f9337b`) |
 | Solution build | **Passed**: seven projects, 0 warnings, 0 errors |
-| Tests | **448 passed**, 0 failed, 0 skipped |
+| Tests | **452 passed**, 0 failed, 0 skipped |
 | Port compared with the original | **Same results** in three languages, on lines that GRBL accepts and without a known defect |
 | Port compared with GRBL 1.1h | **Same first error** on 245 recorded programs |
 | Upstream build, as published | **Failed**: MSB3644, no .NET Framework 4.0 reference assemblies |
@@ -41,8 +40,8 @@ Checked 2026-12-31 on macOS 27.2, Apple Silicon. Commands are in `docs/developme
 | Desktop application launch | **Confirmed** by the project owner on macOS. Not launched on Linux or Windows. |
 | Original's emulator | Not run. It depends on Windows APIs. It will not be ported. |
 | Simulated GRBL 1.1h | Builds and runs with `lasergrbl-native/tests/SimulatedGrbl/build.sh` on macOS |
-| Automatic tests on GitHub, commit `164eedb` (Phase 02C) | **Passed** on Linux and Windows. The macOS job was still in the queue when this was written. Phase 03 has not run there. |
-| Linux and Windows | Tests of Phase 02C passed on GitHub. The application was not launched. |
+| Automatic tests on GitHub, commit `8b878c4` (Phase 03) | **Passed** on Linux and Windows. The macOS job has not run yet: for commit `164eedb`, GitHub had no free Mac and canceled it after 15 minutes, which marks the whole run as failed. |
+| Linux and Windows | Tests passed on GitHub. The application was not launched. |
 | Hardware | Not connected |
 
 ## Log
@@ -56,9 +55,10 @@ Newest first. Each entry gives the objective, files changed, results and decisio
 - **Added:** `Toolpath.cs` in `Core`; the view model, drawing, view and window in `Desktop`; `GrblTexts.cs` and `CSV/error_codes.csv`, an
   unchanged copy, in `Protocol`; the test project `lasergrbl-native/tests/Desktop.Tests/`.
 - **Dependencies added:** `SkiaSharp` 3.119.4, which Avalonia already brought; for tests `Avalonia.Headless` and `Avalonia.Skia` 12.2.2.
-- **Results:** 1 million moves are drawn in 0.13 s. Details are in `docs/planning/phases/03-viewer.md`.
+- **Results:** 1 million moves are drawn in 0.37 s. Details are in `docs/planning/phases/03-viewer.md`.
 - **Decisions:** R1 to R3 are accepted, because the project owner started the phase.
-- **Checked by the project owner:** the application on macOS, which looks good.
+- **Checked by the project owner:** the application on macOS. A comparison with the original showed that power was not
+  visible in the preview; this is corrected.
 - **No automatic test:** the file dialog, drag and drop, pinching.
 
 ### 2026-12-31 — Phase 02C: Parser corrections (complete)

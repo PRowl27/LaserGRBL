@@ -56,8 +56,8 @@ Record actual status rather than assuming portability:
 | Target      | Build               | Tests               | Launch     | Simulated GRBL | Hardware       |
 |-------------|---------------------|---------------------|------------|----------------|----------------|
 | macOS ARM64 | Passed (2026-12-31) | Passed (2026-12-31) | Confirmed by the project owner | Starts; port not connected to it yet | Not authorized |
-| Linux x64   | Passed, 02C (GitHub) | Passed, 02C (GitHub) | Not tested | Not tested | Not authorized |
-| Windows x64 | Passed, 02C (GitHub) | Passed, 02C (GitHub) | Not tested | Not tested | Not authorized |
+| Linux x64   | Passed, 03 (GitHub) | Passed, 03 (GitHub) | Not tested | Not tested | Not authorized |
+| Windows x64 | Passed, 03 (GitHub) | Passed, 03 (GitHub) | Not tested | Not tested | Not authorized |
 
 ## Verification by task type
 

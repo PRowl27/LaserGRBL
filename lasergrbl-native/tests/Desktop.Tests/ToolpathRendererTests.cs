@@ -43,6 +43,41 @@ public class ToolpathRendererTests
         Assert.True(weak.Green > strong.Green + 40);
     }
 
+    [Theory] // the eye is a gap of 0.5 mm without power, crossed by moves with the laser off
+    [InlineData(false, 1)]
+    [InlineData(true, 1)]
+    [InlineData(false, 2)]
+    [InlineData(true, 2)]
+    public void EyeOfTheSample_StandsOut(bool dark, int pixelRatio)
+    {
+        var file = new GrblFile();
+        file.LoadFile(MainViewModelTests.Sample, append: false);
+        int size = 700 * pixelRatio;
+        ViewTransform view = ViewTransform.Fit(-10.8, 10.8, -14.9, 10.7, 700, 700);
+        using var bitmap = new SKBitmap(size, size);
+        using var canvas = new SKCanvas(bitmap);
+        new ToolpathRenderer(Toolpath.FromFile(file), file.Range.DrawingRange).Draw(canvas, size, size, view, pixelRatio, dark);
+
+        SKColor background = ToolpathRenderer.Background(dark);
+        double body = Average(2, 5.5), eye = Average(-1.55, 5.5);
+        Assert.True(body > 4 * eye, $"body {body:0.0}, eye {eye:0.0}");
+
+        //How much an area of 0.3 x 0.3 mm differs from the background
+        double Average(double x, double y)
+        {
+            ViewTransform t = view.Enlarge(pixelRatio);
+            double sum = 0;
+            int count = 0;
+            for (int py = (int)t.ToPixelY(y + 0.15); py <= t.ToPixelY(y - 0.15); py++)
+                for (int px = (int)t.ToPixelX(x - 0.15); px <= t.ToPixelX(x + 0.15); px++, count++)
+                {
+                    SKColor c = bitmap.GetPixel(px, py);
+                    sum += Math.Abs(c.Red - background.Red) + Math.Abs(c.Green - background.Green) + Math.Abs(c.Blue - background.Blue);
+                }
+            return sum / count;
+        }
+    }
+
     [Fact]
     public void EmptyProgram_ShowsTheGrid()
     {

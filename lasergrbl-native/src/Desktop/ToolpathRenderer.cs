@@ -53,7 +53,7 @@ public class ToolpathRenderer
 
         canvas.Clear(colors.Background);
         DrawGrid(canvas, width, height, t, pixelRatio, colors, font);
-        DrawPath(canvas, width, height, t, colors, cancel);
+        DrawPath(canvas, width, height, t, pixelRatio, colors, cancel);
         cancel.ThrowIfCancellationRequested();
         DrawSize(canvas, width, t, pixelRatio, colors, font);
     }
@@ -89,15 +89,16 @@ public class ToolpathRenderer
                     return digit * power;
     }
 
-    private void DrawPath(SKCanvas canvas, int width, int height, ViewTransform t, Colors colors, CancellationToken cancel)
+    private void DrawPath(SKCanvas canvas, int width, int height, ViewTransform t, double pixelRatio, Colors colors, CancellationToken cancel)
     {
         SKPoint[] points = new SKPoint[2 * PiecesPerCall];
-        using var paint = new SKPaint { StrokeWidth = 1, IsAntialias = true, Style = SKPaintStyle.Stroke };
+        using var paint = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke };
 
         int start = 0;
         for (int group = 0; group < ends.Length; group++)
         {
             paint.Color = group == 0 ? colors.Travel : colors.Burn(group / (float)PowerGroups);
+            paint.StrokeWidth = group == 0 ? 1 : (float)pixelRatio; // moves without the laser stay as thin as possible
             int count = 0;
             for (int i = start; i < ends[group]; i++)
             {
@@ -146,19 +147,19 @@ public class ToolpathRenderer
     private static string Number(double value)
     { return (value + 0.0).ToString("0.##", CultureInfo.InvariantCulture); } // + 0.0 turns -0 into 0
 
-    private record Colors(SKColor Background, SKColor Grid, SKColor Axis, SKColor Text, SKColor Travel, SKColor Size, SKColor Weak, SKColor Strong)
+    private record Colors(SKColor Background, SKColor Grid, SKColor Axis, SKColor Text, SKColor Travel, SKColor Size, SKColor Laser)
     {
         public static readonly Colors Light = new(new(0xFFFFFFFF), new(0xFFEBEDF0), new(0xFF9AA3AE), new(0xFF7A838E),
-            new(0xFFA9C8EE), new(0xFF2F7D4F), new(0xFFF3B8A6), new(0xFFB3190B));
+            new(0xFFD9E5F3), new(0xFF2F7D4F), new(0xFFB3190B));
 
         public static readonly Colors Dark = new(new(0xFF1C1F23), new(0xFF2C3137), new(0xFF66707B), new(0xFF8E98A3),
-            new(0xFF35587F), new(0xFF6CC08B), new(0xFF6B3A30), new(0xFFFF7A5C));
+            new(0xFF2A3B4D), new(0xFF6CC08B), new(0xFFFF7A5C));
 
+        /// <summary>As in the original, weaker lines fade into the background. They never disappear completely.</summary>
         /// <param name="power">From 0 to 1.</param>
         public SKColor Burn(float power)
-        { return new(Mix(Weak.Red, Strong.Red, power), Mix(Weak.Green, Strong.Green, power), Mix(Weak.Blue, Strong.Blue, power)); }
+        { return Laser.WithAlpha((byte)(255 * (MinOpacity + (1 - MinOpacity) * power))); }
 
-        private static byte Mix(byte from, byte to, float part)
-        { return (byte)(from + (to - from) * part); }
+        private const float MinOpacity = 0.06f;
     }
 }

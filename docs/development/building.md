@@ -1,7 +1,7 @@
 # Build and development environment
 
 **Status:** verified 2026-12-31 on macOS 27.2 (26B123), Apple Silicon, .NET SDK 11.0.101. Every command
-below was run on that machine. The tests of Phase 02C also passed on Linux and Windows,
+below was run on that machine. The tests also passed on Linux and Windows,
 on GitHub.
 
 ## Environment
@@ -36,7 +36,7 @@ dotnet run --project lasergrbl-native/src/Desktop -- sample_gcode/sailfish_point
 dotnet --info
 ```
 
-Last result: build succeeded for all seven projects with 0 warnings and 0 errors; 448 tests passed, 0 failed (2026-12-31).
+Last result: build succeeded for all seven projects with 0 warnings and 0 errors; 452 tests passed, 0 failed (2026-12-31).
 
 `.github/workflows/tests.yml` runs the same build and tests on macOS, Linux and Windows after a push to `port-to-native` and for pull
 requests. There, warnings are errors.

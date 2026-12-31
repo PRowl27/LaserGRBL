@@ -18,7 +18,7 @@ A window that opens a G-code file on macOS and Linux and shows the toolpath, siz
 
 - **R1–R3**, accepted when the project owner started this phase, of the [roadmap](../ROADMAP.md#decisions): Avalonia, SkiaSharp into a bitmap, no MVVM package.
 - **The toolpath is a list of straight pieces in `Core`,** independent of any drawing library, so it can be tested.
-- **Colors by power, in 32 steps.** Drawing lines of one color together is what makes it fast.
+- **Opacity by power, in 32 steps,** as in the original: weak lines fade into the background. Drawing lines of one color together is what makes it fast.
 - **Mouse zoom and pan are new.** The original's 2D view has neither.
 - **A click never moves the machine.** The original jogs on a double click.
 
@@ -71,7 +71,8 @@ public enum PieceKind : byte { Travel, Burn }
 
 1. Background. 2. Grid: the smallest of 1, 2, 5, 10, 20, 50 … mm that leaves at least 60 pixels between lines, with numbers.
 3. Axes through X0 Y0. 4. Travel moves, thin, dashed look by a light color (real dashes are slow). 5. Burn moves, weakest
-power first, in 32 groups with `SKCanvas.DrawPoints(SKPointMode.Lines, …)`, 1 pixel wide, antialiased. 6. Dashed rectangle
+power first, in 32 groups with `SKCanvas.DrawPoints(SKPointMode.Lines, …)`, 1 pixel of the view wide (2 physical pixels on a
+Retina screen), antialiased. Travel moves are 1 physical pixel wide. 6. Dashed rectangle
 3 pixels around the drawn range, with width and height.
 
 Light and dark follow the system. Colors are constants in the renderer.
@@ -145,14 +146,18 @@ not mirrored, the size is 21.6 × 25.6 mm, zoom and drag work, and dark mode is 
 
 ## Results
 
-On macOS ARM64: the build has 0 warnings, and 448 tests passed, 31 of them new in `Desktop.Tests`. The project owner opened the application on
+On macOS ARM64: the build has 0 warnings, and 452 tests passed, 35 of them new in `Desktop.Tests`. The project owner opened the application on
 macOS and confirmed that it looks good. The automatic tests use a screen in memory.
 
 | Check with 1 million moves | Result |
 |---|---|
-| Drawing at 2800 × 1800 pixels | 0.13 s |
+| Drawing at 2800 × 1800 pixels | 0.37 s |
 | Opening, until the data is shown | 2.0 s |
 | Longest time the window did not react while opening, drawing and zooming | 60 ms |
+
+**Corrected after the first check:** the project owner saw that all lines looked equally strong and that the eye of the fish was missing,
+unlike in the original. Weak lines started at a clearly visible color, moves without the laser crossed the eye in blue, and lines were half as
+wide as intended on Retina screens. A test now compares the eye with the body around it.
 
 Differences from the plan:
 
