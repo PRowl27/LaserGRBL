@@ -161,7 +161,8 @@ wide as intended on Retina screens. A test now compares the eye with the body ar
 
 **Corrected after the second check:** on a Retina screen, the view showed only the top left quarter of the picture at double size. So Fit and
 loading showed the wrong part, and zooming seemed to start from the lower right. `DrawImage` without a source area takes too small a part of
-a bitmap with more than 96 dpi. The window tests had only used normal resolution; one now checks 1, 1.5 and 2 times.
+a bitmap with more than 96 dpi. The window tests had only used normal resolution; one now checks 1, 1.5 and 2 times. The project owner
+confirmed afterwards that everything works as expected on macOS.
 
 Differences from the plan:
 
