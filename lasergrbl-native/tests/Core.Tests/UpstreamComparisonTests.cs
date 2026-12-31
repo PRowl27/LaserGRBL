@@ -37,6 +37,18 @@ public class UpstreamComparisonTests
         AssertSame(name, TestCulture.Run(culture, () => ParserReport.ForFile(parserCase, Fixtures)));
     }
 
+    /// <summary>The original does not know which lines GRBL refuses, so comparing them would prove nothing.</summary>
+    [Fact]
+    public void ComparedFiles_HaveOnlyLinesThatGrblAccepts()
+    {
+        foreach (ParserCase c in ParserCase.All)
+        {
+            var file = new Core.GCode.GrblFile();
+            file.LoadFile(Path.Combine(Fixtures, c.File), append: false);
+            Assert.True(file.All(cmd => cmd.Error == null), c.Name + ": " + string.Join(", ", file.Problems));
+        }
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("tr-TR")]
@@ -47,7 +59,7 @@ public class UpstreamComparisonTests
     [Fact]
     public void EveryFixtureAndRecording_IsUsed()
     {
-        Assert.Equal(ParserCase.All.Select(c => c.File).Distinct().Order(), Files("*.nc"));
+        Assert.Equal(ParserCase.All.Select(c => c.File).Concat(GrblBehaviorTests.DefectFiles.Select(f => (string)f[0])).Distinct().Order(), Files("*.nc"));
         Assert.Equal(ParserCase.All.Select(c => c.Name).Append("api").Append("D4-lowercase.turkish").Select(n => n + ".expected.txt").Order(),
             Files("*.expected.txt"));
     }
@@ -92,6 +104,8 @@ public class UpstreamComparisonTests
                 }
                 else if (column == "ticks" && i == 1)
                     same = IsSameTime(long.Parse(e[i]), long.Parse(a[i]), int.Parse(expected[0].Split('\t')[1]));
+                else if (column == "arc" && a[i] == "-" && !e[Array.IndexOf(ParserReport.Columns, "flags")].Split(' ').Contains("arc"))
+                    same = true; // defect D6: the original keeps the last arc until the next move
                 else if (!same && column is "arc" or "moving" or "drawing")
                     same = AreSameNumbers(e[i], a[i]);
 

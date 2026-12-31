@@ -17,14 +17,11 @@ writes eeprom	G1 X1	False
 writes eeprom	110=5000	False
 equal	True	False	False
 resume, one G word per line	M5 G0 X60 Y50 Z0 F1000 S0	G90	G1 X7
-resume, two G words on a line	M5 G0 X60 Y0 Z0 F1000 S0	G90	G1 X7
-resume, inches	M5 G0 X3 Y2 Z0 F40 S0	G90	G1 X7
 resume, settled modes	M5 G0 X1 Y2 Z0 F500 S250	G55 G18 G91 G93 M8 M4	G1 X7
 jog	$J=G91 X10 F1000	G91 X10 F1000	G1	X11	Y1	F600	600 ms
 jog	$J=G90 X5 Y5 F500	G90 X5 Y5 F500	G1	X5	Y5	F600	679 ms
 jog	$J=X5 F500	X5 F500	G1	X6	Y1	F600	600 ms
 jog	$J=G91 X10	G91 X10	G1	X11	Y1	F600	1000 ms
-jog	$J=G91G21X10F1000	G91G21X10F1000	G1	X1	Y1	F600	0 ms
 homing	X0	Y0	Z0	1	False	True
 quadrant	X1 Y1|X2 Y2	I	1	1	1.5	1.5
 quadrant	X-1 Y1|X-2 Y2	II	1	1	-1.5	1.5

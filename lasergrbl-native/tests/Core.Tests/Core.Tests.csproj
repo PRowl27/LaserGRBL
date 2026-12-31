@@ -27,6 +27,7 @@
   <ItemGroup>
     <None Update="Fixtures\**" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\..\sample_gcode\*.nc" LinkBase="Fixtures" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\SimulatedGrbl\check-cases.expected.txt" Link="check-cases.expected.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

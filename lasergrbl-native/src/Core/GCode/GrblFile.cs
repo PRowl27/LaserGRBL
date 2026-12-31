@@ -6,14 +6,21 @@
 
 // Modified 2026-12-30 for the LaserGRBL native port. Based on LaserGRBL/GrblFile.cs at upstream commit 1f9337b.
 // Changed: loading runs on the caller's thread and lets exceptions through. Upstream uses its own thread and logs them.
-// Left out: loading events and drawing (Phase 05); saving, raster and SVG conversion, and test patterns (Phase 06).
-// Known defects are kept on purpose. See docs/planning/phases/02b-gcode-parsing.md.
+// Changed 2026-12-31: ranges include the start of a cut and leave out arcs from before the laser was on, which fixes the
+// defects D6 and D12. Lines that GRBL refuses are listed. See docs/planning/phases/02c-parser-corrections.md.
+// Left out: loading events and drawing (Phase 03); saving and raster conversion (Phase 07); SVG conversion (Phase 08);
+// test patterns.
 
 using System.Collections;
 using System.Drawing;
 
 namespace Core.GCode
 {
+	/// <summary>A line that GRBL refuses. Nothing on it is carried out.</summary>
+	/// <param name="LineNumber">The number of the line in its file, starting at 1 and counting blank lines.</param>
+	/// <param name="ErrorCode">The number of the error that GRBL answers.</param>
+	public sealed record GCodeProblem(int LineNumber, string Text, int ErrorCode);
+
 	/// <summary>A G-code program: its commands, the area they cover and the time they take.</summary>
 	public class GrblFile : IEnumerable<GrblCommand>
 	{
@@ -22,36 +29,59 @@ namespace Core.GCode
 		private List<GrblCommand> list = new List<GrblCommand>();
 		private ProgramRange mRange = new ProgramRange();
 		private TimeSpan mEstimatedTotalTime;
+		private List<int> mLineNumbers = new List<int>(); //in the file, for each command
+		private List<GCodeProblem> mProblems = new List<GCodeProblem>();
 		public List<GrblCommand> Commands => list;
+
+		/// <summary>The lines that GRBL refuses. A line with only a "%" is not listed, because it means nothing.</summary>
+		public IReadOnlyList<GCodeProblem> Problems => mProblems;
+
+		/// <summary>The program uses positions that only the controller knows, so ranges can be wrong.</summary>
+		public bool PositionIsUncertain { get; private set; }
 
 		/// <summary>Loads and analyzes a file. As upstream, a file that does not exist gives no commands and no error.</summary>
 		/// <param name="append">Add to the commands already loaded instead of replacing them.</param>
 		/// <param name="maxRateX">The controller's X axis maximum rate, in mm/min.</param>
 		/// <param name="supportPWM">Upstream's "Support Hardware PWM" setting.</param>
-		public void LoadFile(string filename, bool append, decimal maxRateX = GrblCommand.StatePositionBuilder.DefaultMaxRateX, bool supportPWM = true)
+		/// <param name="cancel">Stops with an exception. The program is incomplete then and must not be used.</param>
+		public void LoadFile(string filename, bool append, decimal maxRateX = GrblCommand.StatePositionBuilder.DefaultMaxRateX, bool supportPWM = true, CancellationToken cancel = default)
 		{
 			using TextReader reader = File.Exists(filename) ? new StreamReader(filename) : TextReader.Null;
-			Load(reader, append, maxRateX, supportPWM);
+			Load(reader, append, maxRateX, supportPWM, cancel);
 		}
 
 		/// <summary>Loads and analyzes G-code from a reader. The parameters are the same as for <see cref="LoadFile"/>.</summary>
-		public void Load(TextReader reader, bool append, decimal maxRateX = GrblCommand.StatePositionBuilder.DefaultMaxRateX, bool supportPWM = true)
+		public void Load(TextReader reader, bool append, decimal maxRateX = GrblCommand.StatePositionBuilder.DefaultMaxRateX, bool supportPWM = true, CancellationToken cancel = default)
 		{
 			if (!append)
+			{
 				list.Clear();
+				mLineNumbers.Clear();
+			}
 
 			mRange.ResetRange();
 			string? line;
+			int number = 0;
 			while ((line = reader.ReadLine()) != null)
+			{
+				if (++number % LinesPerCancelCheck == 0)
+					cancel.ThrowIfCancellationRequested();
+
 				if ((line = line.Trim()).Length > 0)
 				{
 					GrblCommand cmd = new GrblCommand(line);
 					if (!cmd.IsEmpty)
+					{
 						list.Add(cmd);
+						mLineNumbers.Add(number);
+					}
 				}
+			}
 
-			Analyze(maxRateX, supportPWM);
+			Analyze(maxRateX, supportPWM, cancel);
 		}
+
+		private const int LinesPerCancelCheck = 1000;
 
 		public int Count
 		{ get { return list.Count; } }
@@ -80,32 +110,50 @@ namespace Core.GCode
 			}
 		}
 
-		private void Analyze(decimal maxRateX, bool supportPWM) //analyze the file and build global range and timing for each command
+		private void Analyze(decimal maxRateX, bool supportPWM, CancellationToken cancel) //analyze the file and build global range and timing for each command
 		{
 			GrblCommand.StatePositionBuilder spb = new GrblCommand.StatePositionBuilder(supportPWM);
 
 			mRange.ResetRange();
 			mRange.UpdateXYRange("X0", "Y0", false);
 			mEstimatedTotalTime = TimeSpan.Zero;
+			mProblems.Clear();
 
-			foreach (GrblCommand cmd in list)
+			for (int i = 0; i < list.Count; i++)
 			{
+				if (i % LinesPerCancelCheck == 0)
+					cancel.ThrowIfCancellationRequested();
+
+				GrblCommand cmd = list[i];
+				string text = cmd.Command;
+				(decimal startX, decimal startY) = (spb.X.Number, spb.Y.Number);
 				try
 				{
 					TimeSpan delay = spb.AnalyzeCommand(cmd, true, maxRateX);
 
-					mRange.UpdateSRange(spb.S);
-
-					if (spb.LastArcHelperResult != null)
-						mRange.UpdateXYRange(spb.LastArcHelperResult.BBox.X, spb.LastArcHelperResult.BBox.Y, spb.LastArcHelperResult.BBox.Width, spb.LastArcHelperResult.BBox.Height, spb.LaserBurning);
+					if (cmd.Error != null)
+					{
+						if (!cmd.IsProgramMarker)
+							mProblems.Add(new GCodeProblem(mLineNumbers[i], text, cmd.Error.Value));
+					}
 					else
-						mRange.UpdateXYRange(spb.X, spb.Y, spb.LaserBurning);
+					{
+						mRange.UpdateSRange(spb.S);
 
-					mEstimatedTotalTime += delay;
+						if (spb.LineBurned)
+							mRange.DrawingRange.UpdateRange(startX, startY);
+						if (spb.LastArcHelperResult != null)
+							mRange.UpdateXYRange(spb.LastArcHelperResult.BBox.X, spb.LastArcHelperResult.BBox.Y, spb.LastArcHelperResult.BBox.Width, spb.LastArcHelperResult.BBox.Height, spb.LineBurned);
+						else
+							mRange.UpdateXYRange(spb.X, spb.Y, spb.LineBurned);
+					}
+
+					mEstimatedTotalTime = delay < TimeSpan.MaxValue - mEstimatedTotalTime ? mEstimatedTotalTime + delay : TimeSpan.MaxValue;
 					cmd.SetOffset(mEstimatedTotalTime);
 				}
 				finally { cmd.DeleteHelper(); }
 			}
+			PositionIsUncertain = spb.PositionIsUncertain;
 		}
 
 		public IEnumerator<GrblCommand> GetEnumerator()
@@ -155,6 +203,12 @@ namespace Core.GCode
 			{
 				if (x != null) X.UpdateRange(x.Number);
 				if (y != null) Y.UpdateRange(y.Number);
+			}
+
+			internal void UpdateRange(decimal x, decimal y)
+			{
+				X.UpdateRange(x);
+				Y.UpdateRange(y);
 			}
 
 			internal void UpdateRange(double rectX, double rectY, double rectW, double rectH)

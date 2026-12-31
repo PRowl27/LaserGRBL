@@ -1,5 +1,6 @@
 ; A rounded rectangle and a circle, with dynamic power
-G21 G90
+G21
+G90
 M4 S0
 G0 X5 Y0
 S500
@@ -18,4 +19,3 @@ G2 X15 Y10 I-5 J0 F600
 G2 X25 Y10 I5 J0
 M5
 G0 X0 Y0
-M2

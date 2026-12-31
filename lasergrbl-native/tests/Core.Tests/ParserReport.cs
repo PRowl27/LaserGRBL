@@ -34,22 +34,11 @@ namespace Core.Tests
 
         public static readonly ParserCase[] All =
         {
-            // Known defects of the original. KnownDefectTests explains each one.
-            new ParserCase("D1-second-g-or-m-word"),
-            new ParserCase("D2-inches"),
-            new ParserCase("D3-arc-with-radius"),
-            new ParserCase("D4-lowercase"),
-            new ParserCase("D5-semicolon-in-comment"),
-            new ParserCase("D6-arc-before-laser-on"),
-            new ParserCase("D7-g10-offset"),
-            new ParserCase("D8-g92.1"),
-            new ParserCase("D9-parsing-stops"),
-            new ParserCase("D10-misread-numbers"),
-            new ParserCase("D11-long-arc-in-one-quadrant"),
-            new ParserCase("D12-start-of-cut"),
+            // Only lines that GRBL accepts and that the original reads correctly. GrblBehaviorTests has the others.
 
             // Reading lines and files
             new ParserCase("words"),
+            new ParserCase("D4-lowercase"),
             new ParserCase("crlf"),
             new ParserCase("cr"),
             new ParserCase("bom"),
@@ -134,11 +123,9 @@ namespace Core.Tests
                 new GrblCommand.Element('X', 1).Equals(new GrblCommand.Element('Y', 1)), new GrblCommand.Element('X', 1).Equals("X1"));
 
             Resume(report, "resume, one G word per line", "G90", "G0 X50 Y50", "G1 X60 F1000");
-            Resume(report, "resume, two G words on a line", "G90 G0 X50 Y50", "G1 X60 F1000");
-            Resume(report, "resume, inches", "G20", "G90", "G0 X2 Y2", "G1 X3 F40");
-            Resume(report, "resume, settled modes", "G55", "G18", "G91", "G93", "M4 S250", "M8", "G1 X1 Y2 F500", "G92 X0");
+            Resume(report, "resume, settled modes", "G55", "G18", "G91", "G93", "M4 S250", "M8", "G92 X0", "G1 X1 Y2 F500");
 
-            foreach (string text in new[] { "$J=G91 X10 F1000", "$J=G90 X5 Y5 F500", "$J=X5 F500", "$J=G91 X10", "$J=G91G21X10F1000" })
+            foreach (string text in new[] { "$J=G91 X10 F1000", "$J=G90 X5 Y5 F500", "$J=X5 F500", "$J=G91 X10" })
             {
                 GrblCommand.StatePositionBuilder state = NewState(true);
                 Analyze(state, new GrblCommand("G1 X1 Y1 F600"), 4000);
@@ -212,7 +199,9 @@ namespace Core.Tests
         }
 
         private static string Modal(GrblCommand.StatePositionBuilder state)
-        { return Join(new GrblCommand.Element[] { state.MotionMode }.Concat(state.GetSettledModals()).Select(e => e.ToString())); }
+        { return Join(new GrblCommand.Element[] { state.MotionMode }.Concat(state.GetSettledModals())
+            .Where(e => e.Command != 'G' || (e.Number != 20 && e.Number != 21)) // the original does not know them
+            .Select(e => e.ToString())); }
 
         private static string Arc(GrblCommand.G2G3Helper arc)
         {

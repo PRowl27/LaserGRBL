@@ -7,8 +7,9 @@
 // Modified 2026-12-30 for the LaserGRBL native port. Based on LaserGRBL/StateBuilder.cs at upstream commit 1f9337b.
 // Changed: the PWM setting and the maximum rate are parameters instead of application settings. Round14 keeps the
 // rounding of .NET Framework.
-// Left out: GetCurrentAlpha, which belongs to the preview (Phase 05).
-// Known defects are kept on purpose. See docs/planning/phases/02b-gcode-parsing.md.
+// Changed 2026-12-31: the state follows GRBL 1.1h, which fixes the defects D1 to D3, D6 to D8 and D11. See
+// docs/planning/phases/02c-parser-corrections.md. BBBox is replaced.
+// Left out: GetCurrentAlpha, which belongs to the preview (Phase 03).
 
 namespace Core.GCode
 {
@@ -47,13 +48,14 @@ namespace Core.GCode
 				public bool IsSettled
 				{ get { return mSettled; } }
 
-				public void Update(Element? e, bool Absolute, decimal offset)
+				public void Update(Element? e, bool Absolute, decimal offset, decimal scale)
 				{
 					mPrevious = mNumber;
 
 					if (e != null)
 					{
-						mNumber = Absolute ? offset + e.Number : mNumber + e.Number;
+						decimal value = Scaled(e.Number, scale);
+						mNumber = Absolute ? offset + value : mNumber + value;
 						mSettled = true;
 					}
 				}
@@ -76,23 +78,45 @@ namespace Core.GCode
 				public bool IsSettled
 				{ get { return mSettled; } }
 
-				public void Update(Element? e)
+				public void Update(Element? e, decimal scale = 1)
 				{
 					if (e != null)
 					{
-						mNumber = e.Number;
+						mNumber = Scaled(e.Number, scale);
 						mSettled = true;
 					}
 				}
+
+				internal void Clear()
+				{ mNumber = 0; }
 			}
+
+			private const decimal MillimetersPerInch = 25.4m;
+
+			//Without the condition, X10 would become X10.0
+			private static decimal Scaled(decimal value, decimal scale)
+			{ return scale == 1 ? value : value * scale; }
+
+			/// <summary>Millimeters per unit of the numbers in the program: 25.4 after G20.</summary>
+			internal decimal UnitScale
+			{ get { return UnitsMode.Number == 20 ? MillimetersPerInch : 1; } }
 
 			private CumulativeElement mCurX = new CumulativeElement("X0");
 			private CumulativeElement mCurY = new CumulativeElement("Y0");
 			private CumulativeElement mCurZ = new CumulativeElement("Z0");
 
-			private decimal mWcoX = 0;
-			private decimal mWcoY = 0;
-			private decimal mWcoZ = 0;
+			//The offsets of G92
+			private decimal mG92X = 0;
+			private decimal mG92Y = 0;
+			private decimal mG92Z = 0;
+
+			//The offsets that G10 L20 has given to the coordinate system
+			private decimal mSystemX = 0;
+			private decimal mSystemY = 0;
+			private decimal mSystemZ = 0;
+
+			//G43.1
+			private decimal mToolLength = 0;
 
 			private LastValueElement mCurF = new LastValueElement("F0");
 			private LastValueElement mCurS = new LastValueElement("S0");
@@ -105,23 +129,60 @@ namespace Core.GCode
 				bool delete = !cmd.JustBuilt;
 				if (!cmd.JustBuilt) cmd.BuildHelper();
 
-				UpdateModalsNB(cmd);
-				UpdateWCO(cmd);
-				UpdateXYZ(cmd);
-				UpdateFS(cmd);
+				LastArcHelperResult = null;
+				LineBurned = false;
 
-				TimeSpan rv = compute ? ComputeExecutionTime(cmd, maxRateX) : TimeSpan.Zero;
+				TimeSpan rv = TimeSpan.Zero;
+				if (cmd is not JogCommand)
+					cmd.Error = GrblCheck.Check(cmd, this);
+
+				if (cmd.Error == null)
+				{
+					bool feedPerMinute = FeedPerMinute;
+					UpdateModalsNB(cmd);
+					UpdateWCO(cmd);
+					UpdateXYZ(cmd);
+					if (cmd.HasG(92.1m) && cmd is not JogCommand) //after the move: axis words on this line still use the old offsets
+						mG92X = mG92Y = mG92Z = 0;
+					UpdateFS(cmd, feedPerMinute);
+					LineBurned = LaserBurning;
+
+					if (compute) rv = ComputeExecutionTime(cmd, maxRateX);
+					if (cmd is not JogCommand && (cmd.HasM(2) || cmd.HasM(30))) EndProgram();
+				}
 				if (delete) cmd.DeleteHelper();
 
 				return rv;
 			}
 
-			private void UpdateFS(GrblCommand cmd)
+			/// <summary>The laser was on during the last line. It can be off afterwards, if the line also ended the program.</summary>
+			public bool LineBurned { get; private set; }
+
+			/// <summary>
+			/// The program has used positions that only the controller knows, such as G28 or G55. From there on the position can
+			/// be wrong.
+			/// </summary>
+			public bool PositionIsUncertain { get; private set; }
+
+			internal bool FeedPerMinute
+			{ get { return FeedRateMode.Number == 94; } }
+
+			internal int Plane
+			{ get { return (int)PlaneSelect.Number; } }
+
+			internal int CoordinateSystem
+			{ get { return (int)CoordinateSelect.Number; } }
+
+			private void UpdateFS(GrblCommand cmd, bool feedPerMinute)
 			{
-				if (cmd is JogCommand)
+				if (cmd is JogCommand || !cmd.Words.Any()) //GRBL doesn't execute an empty line
 					return;
 
-				mCurF.Update(cmd.F);
+				//G93 needs its own F on every line, and changing the mode clears the last one. As GRBL does, F is converted only
+				//if the mode was G94 before.
+				if (cmd.F == null && !(feedPerMinute && FeedPerMinute))
+					mCurF.Clear();
+				mCurF.Update(cmd.F, feedPerMinute && FeedPerMinute ? UnitScale : 1);
 				mCurS.Update(cmd.S);
 			}
 
@@ -129,40 +190,82 @@ namespace Core.GCode
 			{
 				if (cmd is JogCommand)
 				{
-					mCurX.Update(cmd.X, cmd.IsAbsoluteCoord, mWcoX);
-					mCurY.Update(cmd.Y, cmd.IsAbsoluteCoord, mWcoY);
-					mCurZ.Update(cmd.Z, cmd.IsAbsoluteCoord, mWcoZ);
+					decimal scale = cmd.HasG(20) ? MillimetersPerInch : cmd.HasG(21) ? 1 : UnitScale;
+					Move(cmd, cmd.IsAbsoluteCoord, scale);
 				}
-				else if (cmd.IsMovement)
+				else if (DependsOnTheController(cmd))
 				{
-					mCurX.Update(cmd.X, ABS, mWcoX);
-					mCurY.Update(cmd.Y, ABS, mWcoY);
-					mCurZ.Update(cmd.Z, ABS, mWcoZ);
+					PositionIsUncertain = true;
+					if (IsProbe && cmd.IsMovement) //it can stop anywhere before its target
+						return;
 				}
+
+				if (cmd is not JogCommand && cmd.IsMovement)
+					Move(cmd, ABS, UnitScale);
+			}
+
+			private void Move(GrblCommand cmd, bool absolute, decimal scale)
+			{
+				mCurX.Update(cmd.X, absolute, WcoX, scale);
+				mCurY.Update(cmd.Y, absolute, WcoY, scale);
+				mCurZ.Update(cmd.Z, absolute, WcoZ, scale);
+			}
+
+			private bool DependsOnTheController(GrblCommand cmd)
+			{
+				if (IsProbe && cmd.IsMovement)
+					return true;
+				if (cmd.IsArcMovement && Plane != 17) //the end is known, but not the area
+					return true;
+				if (cmd.HasG(10) && (cmd.L?.Number is not (>= 20 and < 21) || !IsActiveSystem(cmd.P)))
+					return true;
+				return cmd.HasG(28) || cmd.HasG(30) || (cmd.HasG(53) && (cmd.X != null || cmd.Y != null || cmd.Z != null)) || CoordinateSystem != 54;
+			}
+
+			private bool IsProbe
+			{ get { return MotionMode.Number > 38 && MotionMode.Number < 39; } }
+
+			private bool IsActiveSystem(Element? p)
+			{
+				int system = p == null ? 0 : (int)p.Number;
+				return system == 0 || system + 53 == CoordinateSystem;
 			}
 
 			private void UpdateWCO(GrblCommand cmd)
 			{
+				if (cmd is JogCommand)
+					return;
+
+				if (cmd.HasG(43.1m) && cmd.Z != null)
+					mToolLength = Scaled(cmd.Z.Number, UnitScale);
+				else if (cmd.HasG(49))
+					mToolLength = 0;
+
 				if (cmd.IsSetWCO)
 				{
-					if (cmd.X != null) mWcoX = mCurX.Number - cmd.X.Number;
-					if (cmd.Y != null) mWcoY = mCurY.Number - cmd.Y.Number;
-					if (cmd.Z != null) mWcoZ = mCurZ.Number - cmd.Z.Number;
+					if (cmd.X != null) mG92X = mCurX.Number - mSystemX - Scaled(cmd.X.Number, UnitScale);
+					if (cmd.Y != null) mG92Y = mCurY.Number - mSystemY - Scaled(cmd.Y.Number, UnitScale);
+					if (cmd.Z != null) mG92Z = mCurZ.Number - mSystemZ - mToolLength - Scaled(cmd.Z.Number, UnitScale);
 				}
-
+				else if (cmd.HasG(10) && !DependsOnTheController(cmd))
+				{
+					if (cmd.X != null) mSystemX = mCurX.Number - mG92X - Scaled(cmd.X.Number, UnitScale);
+					if (cmd.Y != null) mSystemY = mCurY.Number - mG92Y - Scaled(cmd.Y.Number, UnitScale);
+					if (cmd.Z != null) mSystemZ = mCurZ.Number - mG92Z - mToolLength - Scaled(cmd.Z.Number, UnitScale);
+				}
 			}
 
 			public bool HasWCO
-			{ get { return mWcoX != 0 || mWcoY != 0 || mWcoZ != 0; } }
+			{ get { return WcoX != 0 || WcoY != 0 || WcoZ != 0; } }
 
 			public decimal WcoX
-			{ get { return mWcoX; } }
+			{ get { return mSystemX + mG92X; } }
 
 			public decimal WcoY
-			{ get { return mWcoY; } }
+			{ get { return mSystemY + mG92Y; } }
 
 			public decimal WcoZ
-			{ get { return mWcoZ; } }
+			{ get { return mSystemZ + mG92Z + mToolLength; } }
 
 			public LastValueElement F
 			{ get { return mCurF; } }
@@ -186,27 +289,38 @@ namespace Core.GCode
 			{
 				decimal f = cmd is JogCommand && cmd.F != null ? cmd.F.Number : mCurF.Number;
 
+				if (!FeedPerMinute && G1G2G3 && cmd.IsMovement && cmd is not JogCommand) //G93: F is 1 / minutes
+				{
+					if (IsXYArc(cmd)) GetArcHelper(cmd);
+					return f == 0 ? TimeSpan.Zero : Seconds(60 / (double)f);
+				}
+
 				if (G0 && cmd.IsLinearMovement)
-					return TimeSpan.FromMinutes((double)GetSegmentLenght(cmd) / (double)maxRateX); //todo: use a better computation of xy if different x/y max speed
+					return Seconds(60 * (double)GetSegmentLenght(cmd) / (double)maxRateX); //todo: use a better computation of xy if different x/y max speed
 				else if (G1G2G3 && cmd.IsMovement && f != 0)
-					return TimeSpan.FromMinutes((double)GetSegmentLenght(cmd) / (double)Math.Min(f, maxRateX));
+					return Seconds(60 * (double)GetSegmentLenght(cmd) / (double)Math.Min(f, maxRateX));
 				else if (cmd.IsPause)
-					return cmd.P != null ? TimeSpan.FromSeconds((double)cmd.P.Number) : cmd.S != null ? TimeSpan.FromSeconds((double)cmd.S.Number) : TimeSpan.Zero;
+					return Seconds((double)(cmd.P?.Number ?? cmd.S?.Number ?? 0));
 				else
 					return TimeSpan.Zero;
 			}
 
+			//A line can take longer than a TimeSpan can hold, for example with a very small F
+			private static TimeSpan Seconds(double value)
+			{ return value < TimeSpan.MaxValue.TotalSeconds ? TimeSpan.FromSeconds(value) : TimeSpan.MaxValue; }
+
 			private decimal GetSegmentLenght(GrblCommand cmd)
 			{
-				LastArcHelperResult = null;
-
-				if (cmd.IsLinearMovement)
-					return MathHelper.LinearDistance(mCurX.Previous, mCurY.Previous, mCurX.Number, mCurY.Number);
-				else if (cmd.IsArcMovement) //arc of given radius
+				if (IsXYArc(cmd))
 					return (decimal)GetArcHelper(cmd).AbsLenght;
+				else if (cmd.IsMovement)
+					return MathHelper.LinearDistance(mCurX.Previous, mCurY.Previous, mCurX.Number, mCurY.Number);
 				else
 					return 0;
 			}
+
+			private bool IsXYArc(GrblCommand cmd)
+			{ return cmd.IsArcMovement && Plane == 17; }
 
 			public bool G2
 			{ get { return MotionMode.Number == 2; } }
@@ -326,18 +440,39 @@ namespace Core.GCode
 				if (cmd is JogCommand)
 					return;
 
-				MotionMode.Update(cmd.G);
-				CoordinateSelect.Update(cmd.G);
-				PlaneSelect.Update(cmd.G);
-				DistanceMode.Update(cmd.G);
-				ArcDistanceMode.Update(cmd.G);
-				FeedRateMode.Update(cmd.G);
-				CutterRadiusCompensation.Update(cmd.G);
-				ToolLengthOffset.Update(cmd.G);
+				foreach (Element word in cmd.Words)
+				{
+					if (word.Command == 'G')
+					{
+						MotionMode.Update(word);
+						CoordinateSelect.Update(word);
+						PlaneSelect.Update(word);
+						DistanceMode.Update(word);
+						ArcDistanceMode.Update(word);
+						FeedRateMode.Update(word);
+						UnitsMode.Update(word);
+						CutterRadiusCompensation.Update(word);
+						ToolLengthOffset.Update(word);
+					}
+					else if (word.Command == 'M')
+					{
+						ProgramMode.Update(word);
+						CoolantState.Update(word);
+						SpindleState.Update(word);
+					}
+				}
+			}
 
-				ProgramMode.Update(cmd.M);
-				CoolantState.Update(cmd.M);
-				SpindleState.Update(cmd.M);
+			//M2 and M30 reset these modes, but not the units, the feed rate and the power (gcode.c, "program complete")
+			protected void EndProgram()
+			{
+				MotionMode.Update("G1");
+				PlaneSelect.Update("G17");
+				DistanceMode.Update("G90");
+				FeedRateMode.Update("G94");
+				CoordinateSelect.Update("G54");
+				SpindleState.Update("M5");
+				CoolantState.Update("M9");
 			}
 
 			public IEnumerable<Element> GetSettledModals()
@@ -349,6 +484,7 @@ namespace Core.GCode
 				AddSettled(rv, DistanceMode);
 				AddSettled(rv, ArcDistanceMode);
 				AddSettled(rv, FeedRateMode);
+				AddSettled(rv, UnitsMode);
 				AddSettled(rv, CutterRadiusCompensation);
 				AddSettled(rv, ToolLengthOffset);
 				AddSettled(rv, ProgramMode);
@@ -364,7 +500,7 @@ namespace Core.GCode
 		}
 
 		public bool IsSetWCO
-		{ get { return G != null && G.Number == 92; } }
+		{ get { return HasG(92); } }
 
 		public class G2G3Helper
 		{
@@ -405,13 +541,12 @@ namespace Core.GCode
 				double oY = 0.0;
 				if (cmd.R != null) //G2G3 use R cmd
 				{
-					oX = ((aX + bX) / 2.0) - aX;
-					oY = ((aY + bY) / 2.0) - aY;
+					(oX, oY) = CenterFromRadius(bX - aX, bY - aY, (double)(cmd.R.Number * spb.UnitScale), CW);
 				}
 				else
 				{
-					oX = cmd.I != null ? (double)cmd.I.Number : 0.0; //offsetX
-					oY = cmd.J != null ? (double)cmd.J.Number : 0.0; //offsetY
+					oX = cmd.I != null ? (double)(cmd.I.Number * spb.UnitScale) : 0.0; //offsetX
+					oY = cmd.J != null ? (double)(cmd.J.Number * spb.UnitScale) : 0.0; //offsetY
 				}
 
 				CenterX = aX + oX; //centerX
@@ -431,9 +566,22 @@ namespace Core.GCode
 				if (Circle(aX, aY, bX, bY))
 					BBox = new Rect(RectX, RectY, RectW, RectH);
 				else
-					BBox = CW ? BBBox(EndAngle, StartAngle, Ray, CenterX, CenterY) : BBBox(StartAngle, EndAngle, Ray, CenterX, CenterY);
+					BBox = Bounds();
 
 				if (!jb) cmd.DeleteHelper();
+			}
+
+			//As GRBL calculates it (gcode.c, "arc radius mode"). A negative radius asks for the longer of the two arcs
+			private static (double X, double Y) CenterFromRadius(double x, double y, double r, bool cw)
+			{
+				if (x == 0 && y == 0) //only the third axis moves. GRBL divides by zero here
+					return (0, 0);
+
+				double h = 4 * r * r - x * x - y * y;
+				h = -Math.Sqrt(Math.Max(0, h)) / Math.Sqrt(x * x + y * y);
+				if (!cw) h = -h;
+				if (r < 0) h = -h;
+				return (0.5 * (x - y * h), 0.5 * (y + x * h));
 			}
 
 			private bool Circle(double aX, double aY, double bX, double bY)
@@ -479,26 +627,6 @@ namespace Core.GCode
 					return -(aA >= bA ? (aA - 2 * Math.PI - bA) : aA - bA);
 			}
 
-			private const double a0 = 0.0;
-			private const double a90 = Math.PI / 2.0;
-			private const double a180 = Math.PI;
-			private const double a270 = Math.PI * 3.0 / 2.0;
-			private const double a360 = Math.PI * 2;
-
-			public static int GetQuadrant(Double angle)
-			{
-				var trueAngle = angle % (2 * Math.PI);
-
-				if (trueAngle >= a0 && trueAngle < a90)
-					return 1;
-				else if (trueAngle >= a90 && trueAngle < a180)
-					return 2;
-				else if (trueAngle >= a180 && trueAngle < a270)
-					return 3;
-				else //if (trueAngle >= a270 && trueAngle < a360)
-					return 4;
-			}
-
 			/// <summary>
 			/// Math.Round(value, 14) as .NET Framework does it. .NET 11 rounds more exactly, but then an arc that starts at X0
 			/// can end up with a minimum of -7E-15 where the original has 0, and so with another quadrant.
@@ -506,40 +634,29 @@ namespace Core.GCode
 			private static double Round14(double value)
 			{ return Math.Round(value * 1E14) / 1E14; }
 
-			//Oleg Petrochenko alghorithm
-			//From https://stackoverflow.com/questions/32365479/formula-to-calculate-bounding-coordinates-of-an-arc-in-space
-			public static Rect BBBox(Double startAngle, Double endAngle, Double r, Double centerX, Double centerY)
+			//The two ends of the arc, and each of the outermost points of its circle that lies between them
+			private Rect Bounds()
 			{
-				int startQuad = GetQuadrant(startAngle) - 1;
-				int endQuad = GetQuadrant(endAngle) - 1;
+				double startX = Round14(Ray * Math.Cos(StartAngle)), startY = Round14(Ray * Math.Sin(StartAngle));
+				double endX = Round14(Ray * Math.Cos(EndAngle)), endY = Round14(Ray * Math.Sin(EndAngle));
 
-				// Convert to Cartesian coordinates.
-				(double X, double Y) stPt = (Round14(r * Math.Cos(startAngle)), Round14(r * Math.Sin(startAngle)));
-				(double X, double Y) enPt = (Round14(r * Math.Cos(endAngle)), Round14(r * Math.Sin(endAngle)));
+				double minX = Passes(2) ? -Ray : Math.Min(startX, endX);
+				double maxX = Passes(0) ? Ray : Math.Max(startX, endX);
+				double minY = Passes(3) ? -Ray : Math.Min(startY, endY);
+				double maxY = Passes(1) ? Ray : Math.Max(startY, endY);
 
-				// Find bounding box excluding extremum.
-				double minX = stPt.X;
-				double minY = stPt.Y;
-				double maxX = stPt.X;
-				double maxY = stPt.Y;
+				return new Rect(minX + CenterX, minY + CenterY, maxX - minX, maxY - minY);
+			}
 
-				if (maxX < enPt.X) maxX = enPt.X;
-				if (maxY < enPt.Y) maxY = enPt.Y;
-				if (minX > enPt.X) minX = enPt.X;
-				if (minY > enPt.Y) minY = enPt.Y;
-
-				// Build extremum matrices.
-				var xMax = new[,] { { maxX, r, r, r }, { maxX, maxX, r, r }, { maxX, maxX, maxX, r }, { maxX, maxX, maxX, maxX } };
-				var yMax = new[,] { { maxY, maxY, maxY, maxY }, { r, maxY, r, r }, { r, maxY, maxY, r }, { r, maxY, maxY, maxY } };
-				var xMin = new[,] { { minX, -r, minX, minX }, { minX, minX, minX, minX }, { -r, -r, minX, -r }, { -r, -r, minX, minX } };
-				var yMin = new[,] { { minY, -r, -r, minY }, { minY, minY, -r, minY }, { minY, minY, minY, minY }, { -r, -r, -r, minY } };
-
-				// Select desired values
-				(double X, double Y) startPt = (xMin[endQuad, startQuad], yMin[endQuad, startQuad]);
-				(double X, double Y) endPt = (xMax[endQuad, startQuad], yMax[endQuad, startQuad]);
-
-				//i conti sono fatti su un arco con centro in 0,0 quindi aggiungiamo il vero offset alla fine
-				return new Rect(Math.Min(startPt.X, endPt.X) + centerX, Math.Min(startPt.Y, endPt.Y) + centerY, Math.Abs(endPt.X - startPt.X), Math.Abs(endPt.Y - startPt.Y));
+			//Does the arc pass the point at 0, 90, 180 or 270 degrees? An arc that ends there up to rounding counts, which makes
+			//no difference, because its end is that point then
+			private bool Passes(int quarter)
+			{
+				const double tolerance = 1E-9;
+				double fromStart = quarter * Math.PI / 2 - StartAngle;
+				if (CW) fromStart = -fromStart;
+				if (fromStart < -tolerance) fromStart += 2 * Math.PI;
+				return fromStart <= Math.Abs(AngularWidth) + tolerance;
 			}
 		}
 	}
