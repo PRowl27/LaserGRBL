@@ -1,6 +1,6 @@
 # Architecture overview
 
-**Status:** updated 2026-12-30 after Phase 02B. Evidence is in `docs/planning/PORTING_AUDIT.md`.
+**Status:** updated 2026-12-31 with the revised roadmap. Evidence is in `docs/planning/PORTING_AUDIT.md`.
 
 ## Current architecture
 
@@ -64,16 +64,19 @@ No submodule is used. `LaserGRBL/` in this repository is identical to the baseli
 ```text
 Desktop (Avalonia)
     |
-    +--> Protocol     GRBL responses, controller state, streaming
+    +--> Protocol     GRBL responses, controller state, job control
     |        |
-    |        +--> Core      G-code parsing and analysis, job logic
-    |        +--> Serial    Transport interface and implementations
+    |        +--> Core      G-code parsing and analysis, toolpath
+    |
+    +--> Serial       Opens a port and returns it as a Stream
     |
     +--> Imaging      Raster and vector conversion to G-code
              |
              +--> Core
 ```
 
+- `Protocol` works on a `System.IO.Stream` and does not know `Serial`. So the simulated GRBL and test doubles can take the
+  place of a port.
 - The UI must not own protocol state or serial transport details.
 - `Core` depends on no other project in the solution, and on no UI framework.
 - G-code parsing belongs in `Core` because the protocol, imaging, preview and emulator all need it. Earlier
@@ -95,20 +98,19 @@ Dates are from <https://dotnet.microsoft.com/en-us/platform/support/policy/dotne
 
 **Why `net11.0`:** it is supported for as long as `net10.0` and needs nothing new installed. Its numeric
 differences from .NET Framework (see `PORTING_AUDIT.md` §12) make exact comparison harder, but `net10.0` is
-expected to share two of the three, so the tests need tolerances either way. Phase 02B uses nothing specific to
+expected to share four of the six, so the tests need tolerances either way. Phase 02B uses nothing specific to
 either version, so changing the target later means editing one line per project.
 
-## UI framework (proposed, not accepted)
+## UI framework (recommended, not confirmed)
 
-Avalonia 12.2.2 builds on macOS ARM64. Launching it has not been tested. The decision is needed by Phase 03.
+Avalonia 12.2.2 with SkiaSharp for drawing: R1 to R3 in `docs/planning/ROADMAP.md`. It builds on macOS ARM64, and a window without a
+screen worked in a test. The application itself has not been launched. The decision is needed by Phase 03.
 
 ## Open questions
 
-- **UI framework:** Avalonia is proposed above.
-- **Serial library:** open. Neither implementation in the repository works on macOS as it stands; see
-  `PORTING_AUDIT.md` §4. Needed by Phase 04.
-- **Emulator integration:** the interface is suitable for tests (bytes in through `ManageMessage`, text out
-  through a delegate), but its Windows dependencies must be replaced first; see `PORTING_AUDIT.md` §5. Needed by
-  Phase 02D.
-- **Settings and project file format:** open, because `BinaryFormatter` was removed from .NET.
-- **Packaging and upstream synchronization:** open.
+Recommendations and their reasons are in the table in `docs/planning/ROADMAP.md`:
+
+- **User interface and drawing:** R1 to R3, before Phase 03.
+- **Behavior on errors, stop and laser mode:** R5 to R9, before Phase 05.
+- **Serial library and settings file:** R4 and R10, before Phase 06.
+- **SVG reader:** R12, before Phase 08.

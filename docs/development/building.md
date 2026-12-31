@@ -32,7 +32,7 @@ dotnet test lasergrbl-native/tests/Core.Tests/Core.Tests.csproj --list-tests
 dotnet --info
 ```
 
-Last result: build succeeded for all six projects with 0 warnings and 0 errors; 130 tests passed, 0 failed.
+Last result: build succeeded for all six projects with 0 warnings and 0 errors; 127 tests passed, 0 failed (2026-12-31).
 
 **Exit codes are reliable.** `dotnet build` returns 1 when a build fails. Piping it (for example into
 `tail`) returns the exit code of the last command in the pipe instead, so run `set -o pipefail` first or do
@@ -92,7 +92,13 @@ are missing. When calling it from other code under Mono:
 - `GrblCore.Configuration` ignores an empty configuration and keeps the previous one. Always set the values you need.
 - Do not open a COM wrapper from it.
 
+## Simulated GRBL
+
+GRBL's own firmware can run as a normal program on this Mac. It connects to nothing. The tested recipe is step 1 of
+`docs/planning/phases/02c-parser-corrections.md`; that phase turns it into a script.
+
 ## Framework policy
 
-`net11.0` is the accepted target framework. Avalonia 12.2.2 is still a proposal. The evidence is in
+`net11.0` is the accepted target framework. Avalonia 12.2.2 is recommended (R1 in
+`docs/planning/ROADMAP.md`). The evidence is in
 `docs/architecture/overview.md`.

@@ -110,8 +110,8 @@ No file imports `libusb`, `potrace` or `libart`.
 | `MySerialPort.SerialPort` | Win32 | Needs `MonoPosixHelper`, which only Mono provides. **Corrected:** this is a fork of Mono's `SerialPort`, not a WinForms control. |
 | Telnet, ESP8266 WebSocket | Managed | Managed sockets. **Assumed** portable. |
 
-**No USB serial implementation in this repository works on macOS as it stands.** Phase 04 has to choose one.
-Candidates (**Proposed**):
+**No USB serial implementation in this repository works on macOS as it stands.** `System.IO.Ports` is recommended for Phase 06
+(R4 in `ROADMAP.md`). It opened, read, wrote and closed a virtual terminal on this Mac on 2026-12-31. Candidates:
 
 - `System.IO.Ports` (NuGet 11.0.1, Microsoft). Native packages for `osx-arm64` and `linux-x64` are published.
 - `SerialPortStream` (NuGet 2.4.2, the library vendored here), plus building `libnserial` for each platform.
@@ -121,6 +121,9 @@ do not exist on NuGet (checked 2026-12-30). Do not install a package with one of
 later: it would not be something this project has evaluated.
 
 ## 5. Emulator
+
+**Not going to be ported.** GRBL's own firmware, built as a normal program, takes its place in tests; see
+`phases/02c-parser-corrections.md`. The findings below stay as a record.
 
 `GrblEmulator/Grblv11Emulator.cs` simulates a controller in-process.
 
@@ -157,14 +160,14 @@ therefore says nothing about error handling.
 |---|---|
 | WinForms | Replace. Avalonia 12.2.2 is the candidate. |
 | .NET Framework 4.0 | Replace with `net11.0`, accepted 2026-12-30; see `docs/architecture/overview.md`. |
-| `System.Drawing` GDI+ | Replace. SkiaSharp is a candidate. Decide when preview and imaging start. |
+| `System.Drawing` GDI+ | Replace with SkiaSharp (R2). |
 | SharpGL | Replace with a 2D preview. Defer 3D. |
 | `BinaryFormatter` | Replace with a documented format such as JSON. |
-| Serial | Undecided; see §4. |
+| Serial | `System.IO.Ports` (R4); see §4. |
 | Clipper | Keep the vendored source. |
 | CsPotrace | Keep the tracing code. Replace its `Bitmap` input and GDI+ exporter. |
-| WebSocketSharp | Keep the vendored source, subject to a runtime check. |
-| AutoTrace | Undecided. Centerline tracing needs a macOS and Linux build of AutoTrace or another tracer. |
+| WebSocketSharp | Postponed with WiFi connections. |
+| AutoTrace | Postponed. Centerline tracing needs a macOS and Linux build of AutoTrace or another tracer. |
 | DPAPI | Replace with a cross-platform method. |
 | Registry, WMI, `nvapi`, `ntdll`, theming | Drop on macOS and Linux. |
 
@@ -232,12 +235,10 @@ Comparisons against the original must allow for these. They matter most in the p
 
 ## 14. Outstanding decisions requiring human approval
 
-1. **UI framework.** Avalonia 12.2.2 is proposed. Needed by Phase 03.
-2. **Serial library.** See §4. Needed by Phase 04.
-3. **Settings and project file format.** See §3. Needed by the first phase that saves anything.
-4. **Fixes for the original's parsing defects,** except D4. See `docs/planning/phases/02b-gcode-parsing.md`. Needed
-   before Phase 05.
-5. **Imaging library and centerline tracer.** Needed by Phase 06.
+R1 to R13 in `ROADMAP.md`, each with a recommendation, a reason and the phase that needs it. They cover the UI framework, serial
+library, settings format, imaging library and SVG reader named here before. The centerline tracer is postponed.
+
+Accepted on 2026-12-31: fixing the parsing defects in Phase 02C, and the simulated GRBL.
 
 Accepted on 2026-12-30: the target framework (`net11.0`), the migration approach
 (`docs/architecture/decisions/0001-incremental-port.md`) and the decisions in the Phase 02B plan.

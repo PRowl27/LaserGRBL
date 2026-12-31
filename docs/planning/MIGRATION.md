@@ -1,12 +1,13 @@
 # Migration log
 
-**Status:** Phases 01, 02A and 02B complete. Phase 02C not planned yet.
+**Status:** Phases 01, 02A and 02B complete. All later phases are planned in `ROADMAP.md`.
 
 ## Handoff
 
-- **Next action:** write a plan for Phase 02C — GRBL response parsing, when the project owner asks for it.
-- **Decision needed before Phase 05:** which of the original's parsing defects to fix. D1, D2, D11 and D12 can make the
-  frame smaller than the area that the laser burns. See `docs/planning/phases/02b-gcode-parsing.md`.
+- **Next action:** Phase 02C, `docs/planning/phases/02c-parser-corrections.md`, when the project owner asks for it.
+- **To confirm:** the recommended decisions R1 to R13 in `ROADMAP.md`, each before the phase named there.
+- **Target machine:** Genmitsu Cubiko with the 5.5 W laser attachment; see `ROADMAP.md`.
+- **Needed before Phase 04:** the text that its controller prints for `$I` and `$$`.
 - **Migrated so far:** the G-code parser and file analysis.
 - No hardware has been connected, and no commands have been sent to a physical GRBL controller.
 
@@ -14,33 +15,54 @@
 
 | Upstream code | Needed by |
 |---|---|
-| `GrblCommand`: `SetResult`, `Status`, `GetResult`, `GetToolTip`, `SetSending` | 02C |
-| `GrblMessage` and the error, alarm and setting descriptions (`CSVD`) | 02C |
-| `GrblConfST`, which supplies the maximum rate. It limits the rate to 1–2,000,000 mm/min. Its fallback for unusual values reads numbers in the system language (`Core/GrblCore.cs:3864`). | 02C |
-| `GrblFile`: loading thread, events, `InUse`, drawing, and the constructor that takes a range | 05 |
-| `GrblCommand`: colors, icons, log text and the link to the 3D preview; `GetCurrentAlpha`; `RulerStepCalculator` | 05 |
-| `GrblFile`: saving, raster and SVG conversion, and test patterns | 06 |
+| `GrblCommand`: `SetResult`, `Status`, `GetResult`, `GetToolTip`, `SetSending` | 04, replaced by new types |
+| `GrblMessage` and the error, alarm and setting descriptions (`CSVD`) | 04 |
+| `GrblConfST`, which supplies the maximum rate. It limits the rate to 1–2,000,000 mm/min. Its fallback for unusual values reads numbers in the system language (`Core/GrblCore.cs:3864`). | 04 |
+| `GrblFile`: loading thread, events, `InUse`, drawing, and the constructor that takes a range | 03 |
+| `GrblCommand`: colors, icons, log text and the link to the 3D preview; `GetCurrentAlpha`; `RulerStepCalculator` | 03, 04 (log) |
+| `GrblFile`: saving, raster and SVG conversion | 07, 08 |
+| `GrblFile`: test patterns | Not planned |
 
 ## Verification summary
 
-Checked 2026-12-30 on macOS 27.2, Apple Silicon. Commands are in `docs/development/building.md`.
+Checked 2026-12-31 on macOS 27.2, Apple Silicon. Commands are in `docs/development/building.md`.
 
 | Check | Result |
 |---|---|
 | Upstream source | `LaserGRBL/`, `LaserGRBL.Tests/` and `LaserGRBL.sln` are identical to `upstream/master` (`1f9337b`) |
 | Solution build | **Passed**: six projects, 0 warnings, 0 errors |
-| Tests | **130 passed**, 0 failed, 0 skipped |
-| Port compared with the original | **Same results** on all 33 cases in three languages, except for the approved fix for D4 |
+| Tests | **127 passed**, 0 failed, 0 skipped |
+| Port compared with the original | **Same results** on all 32 cases in three languages, except for the approved fix for D4 |
 | Upstream build, as published | **Failed**: MSB3644, no .NET Framework 4.0 reference assemblies |
 | Upstream build, with Mono's reference assemblies | **Passed**. Gives a library to compare against, not a working application. |
 | Desktop application launch | Not tested |
-| Emulator | Not run. It depends on Windows APIs. |
+| Original's emulator | Not run. It depends on Windows APIs. It will not be ported. |
+| Simulated GRBL 1.1h | Builds and runs from clean copies; see `phases/02c-parser-corrections.md` |
 | Linux and Windows | Not tested |
 | Hardware | Not connected |
 
 ## Log
 
 Newest first. Each entry gives the objective, files changed, results and decisions.
+
+### 2026-12-31 — Roadmap revision and sample file
+
+- **Objective:** plan all remaining phases in enough detail that implementing them needs few decisions, and update the sample.
+- **Sample:** `sample_gcode/sailfish_point.nc` now uses 50% power, 2000 mm/min and 0.1 mm between lines. 50% is `S500`, assuming a
+  controller with `$30=1000`. **This is not confirmed for the target machine;** see `ROADMAP.md`. All 3,047 power values were multiplied by 2.5. The recording was made again and the case with
+  a restored feed rate removed, so there are 32 cases and 127 tests.
+- **Documents:** new `ROADMAP.md` and nine plans in `docs/planning/phases/`. Old numbers 02C and 02D are now 04, 04 is 06, 05 is 03 and 05,
+  and 06 is 07 and 08.
+- **Accepted by the project owner:** the phase order and fixing the parsing errors first; a simulated GRBL instead of the original's
+  emulator; automatic tests on GitHub; an open list of postponed features.
+- **Found by running GRBL's own firmware in simulation:**
+  - With `$32=0`, a paused job leaves the laser on. With `$32=1` it is off.
+  - The original's Abort lets the buffered moves finish with the laser on.
+  - A reset while moving gives `ALARM:3`. After a pause it does not. Every reset clears the `G92` offset.
+  - GRBL refused every `G1` line of the old sample, because it had no feed rate. It accepts the new one.
+- **Found by running the original's SVG converter:** 12 errors, listed in `phases/08-svg-import.md`.
+- **Added:** `docs/planning/phases/attachments/grbl-sim-fixes.patch`, which makes the simulator reliable on macOS.
+- **Not tested:** Linux, Windows, launching the application, hardware.
 
 ### 2026-12-30 — Phase 02B: G-code parsing and regression tests (complete)
 

@@ -2,6 +2,9 @@
 
 **Status:** complete, 2026-12-30. See [Results](#results).
 
+This is the record of a finished phase. It uses the phase numbers of that time. On 2026-12-31 the roadmap got new numbers and the
+sample file new values; both are noted below. The remaining defects are to be fixed in Phase 02C, [02c-parser-corrections.md](02c-parser-corrections.md).
+
 ## Objective
 
 Move the original G-code parser, modal state tracking and file analysis into `lasergrbl-native/src/Core`, and
@@ -81,7 +84,8 @@ From running the original code under Mono and reading its source.
 ### Known defects
 
 The "GRBL 1.1" column comes from reading `gcode.c`, `protocol.c` and `nuts_bolts.c` in the `gnea/grbl`
-repository. GRBL itself was not run.
+repository. On 2026-12-31, running GRBL 1.1h in simulation confirmed the column for
+D1, D2, D3, D5, D7, D8, D9 and D10.
 
 | # | Input | Original | GRBL 1.1 | Effect |
 |---|---|---|---|---|
@@ -121,8 +125,12 @@ matters because framing and resume move the machine to positions that the parser
 
 ### The real sample
 
-`sample_gcode/sailfish_point.nc` is a raster job with 3060 commands and a mix of CRLF and LF line endings. Do not edit
-or normalize it. `sample_gcode/.gitattributes` keeps Git from changing it.
+**Changed on 2026-12-31** at the project owner's request: 50% power (`S500`), 2000 mm/min and lines 0.1 mm apart. The file now has
+a feed rate of its own. Its recording was made again: 3060 commands, 76.386 s, X -10.8 to 10.8, Y -14.9 to 10.7, power 0 to 500.
+The extra case with a restored feed rate was removed. The rest of this section describes the file as it was during the phase.
+
+`sample_gcode/sailfish_point.nc` is a raster job with 3060 commands and a mix of CRLF and LF line endings. Do not
+normalize it. `sample_gcode/.gitattributes` keeps Git from changing it.
 
 Its only feed rate is in a commented-out line, so the original counts time for the `G0` moves only. Test the file as
 supplied, and again with that line restored in memory. Results from the original under Mono:
@@ -158,7 +166,7 @@ supplied, and again with that line restored in memory. Results from the original
 
 ## Results
 
-130 tests pass on macOS ARM64. They compare 33 cases with the original in three languages. Within the rules above, the
+At the end of the phase, 130 tests passed on macOS ARM64. They compared 33 cases with the original in three languages. Within the rules above, the
 only difference from the original is the approved fix for D4.
 
 These checks were done once and are not in the repository:

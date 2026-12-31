@@ -2,15 +2,22 @@
 
 ## Default: no physical hardware
 
-Automated work must use mocks or a confirmed emulator endpoint. Physical hardware is disconnected or isolated during autonomous work.
+Automated work must use mocks or a confirmed simulated endpoint. Physical hardware is disconnected or isolated during autonomous work.
 
-`Grblv11Emulator` covers part of GRBL 1.1 and does not run outside Windows yet. `docs/planning/PORTING_AUDIT.md` §5 lists what it supports. A passing emulator test does not prove correct error handling.
+The controller for tests is **simulated GRBL**: GRBL's real 1.1h firmware built as a normal program. Phase 02C adds the script that builds it. It replaces the original's `Grblv11Emulator`, which covers only part of GRBL 1.1 and does not run outside Windows (`docs/planning/PORTING_AUDIT.md` §5).
+
+What the simulated GRBL cannot show:
+
+- **Buffer overflow.** It never loses bytes, so tests must check themselves that at most 127 bytes are unanswered.
+- **Real serial timing, USB failures, motors, switches and the laser itself.**
+
+Failures are tested with a scripted controller that gives any answer at any time (Phase 04).
 
 ## Test layers
 
 1.  Unit tests: parsers, state transitions, calculations and transformations.
 2.  Protocol tests: responses, acknowledgments, buffering, error handling, status and connection lifecycle.
-3.  Emulator integration: simulated controller communication, pause/resume/stop and recovery where supported.
+3.  Simulated GRBL: whole jobs, pause, resume, stop and recovery.
 4.  Regression tests: representative existing G-code and image processing outputs, compared with the results of the original code. See below.
 5.  Platform tests: native builds and runtime checks on supported platforms.
 6.  Hardware validation: separate human-controlled activity.
@@ -25,15 +32,15 @@ To add a case:
 2.  Run `lasergrbl-native/tests/UpstreamOracle/record.sh` and read the new recording. It shows what the original does, which is not always right.
 3.  Run the tests.
 
-`KnownDefectTests.cs` has a test for each known defect of the original. The port keeps those defects on purpose, so these tests assert wrong results. Do not fix a defect without the project owner's approval.
+`KnownDefectTests.cs` has a test for each known defect of the original. The port keeps those defects on purpose, so these tests assert wrong results. Phase 02C fixes them, as the project owner decided.
 
 ## Platform matrix
 
 Record actual status rather than assuming portability:
 
-| Target      | Build               | Tests               | Launch     | Emulator   | Hardware       |
-|-------------|---------------------|---------------------|------------|------------|----------------|
-| macOS ARM64 | Passed (2026-12-30) | Passed (2026-12-30) | Not tested | Not tested | Not authorized |
+| Target      | Build               | Tests               | Launch     | Simulated GRBL | Hardware       |
+|-------------|---------------------|---------------------|------------|----------------|----------------|
+| macOS ARM64 | Passed (2026-12-31) | Passed (2026-12-31) | Not tested | Starts; port not connected to it yet | Not authorized |
 | Linux x64   | Not tested          | Not tested          | Not tested | Not tested | Not authorized |
 | Windows x64 | Not tested          | Not tested          | Not tested | Not tested | Not authorized |
 
@@ -41,11 +48,14 @@ Record actual status rather than assuming portability:
 
 - Documentation: paths, links and consistency.
 - Core code: relevant builds and tests.
-- Protocol/serial: emulator tests and regression checks.
+- Protocol and job control: scripted controller and simulated GRBL.
+- Serial: virtual terminal only.
 - UI: platform build and launch where available.
 - Release: full supported platform matrix, packaging and separately approved hardware validation.
 
 ## Hardware validation gate
+
+The procedure is part B of `docs/planning/phases/v0.1-release.md`.
 
 Before physical testing:
 
@@ -58,4 +68,4 @@ Before physical testing:
 
 ## Reporting
 
-Report passed, failed, skipped and unavailable tests separately. Cross-compilation alone does not prove runtime compatibility. Emulator success does not prove hardware behavior.
+Report passed, failed, skipped and unavailable tests separately. Cross-compilation alone does not prove runtime compatibility. Success in simulation does not prove hardware behavior.
