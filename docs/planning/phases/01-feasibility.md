@@ -1,6 +1,6 @@
 # Phase 01 — Feasibility and repository audit
 
-Status: Not verified / pending repository access.
+**Status:** complete. Findings are in `docs/planning/PORTING_AUDIT.md`, re-verified 2026-12-30.
 
 ## Objective
 

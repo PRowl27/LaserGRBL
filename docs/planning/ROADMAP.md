@@ -25,9 +25,9 @@
 | Phase | Scope | Status |
 |---|---|---|
 | 01 — Feasibility | Repository and dependency audit | **Complete** — see `docs/planning/PORTING_AUDIT.md` |
-| 01B — Upstream, framework and architecture decisions | Confirm upstream baseline, select target framework, accept architecture | **Pending** — see `docs/architecture/decisions/` |
-| 02A — Portable build and test foundation | New projects build and tests execute on macOS ARM64 | **Pending** |
-| 02B — G-code parsing and regression tests | Existing `.nc` files parse with regression tests | **Pending** |
+| 01B — Upstream, framework and architecture decisions | Confirm upstream baseline, select target framework, accept architecture | **Complete** — upstream baseline `1f9337b`, target framework `net11.0`, and `docs/architecture/decisions/0001-incremental-port.md` accepted 2026-12-30 |
+| 02A — Portable build and test foundation | New projects build and tests execute on macOS ARM64 | **Complete** — see `docs/planning/MIGRATION.md` |
+| 02B — G-code parsing and regression tests | Existing `.nc` files parse with regression tests | **Ready to start, not started** — see `docs/planning/phases/02b-gcode-parsing.md` |
 | 02C — GRBL response parsing | Protocol fixtures pass without hardware | **Pending** |
 | 02D — Protocol state and emulator integration | Controller state and modal information | **Pending** |
 | 03 — Native desktop shell | Application launches natively on the primary target | **Pending** |
@@ -45,30 +45,29 @@ Findings are recorded in `docs/planning/PORTING_AUDIT.md` with evidence. Blocker
 
 **What Phase 01 established:**
 
-- Repository state: branch `port-to-native`, HEAD `82efe07`, 751 `.cs` files in `LaserGRBL/`.
-- Upstream reference: `origin` = fork, `upstream` = arkypita/LaserGRBL. No submodule.
-- Baseline build: **FAILED** — `.NET Framework 4.0` reference assemblies unavailable on macOS.
-- Native skeleton: `lasergrbl-native/` builds (Avalonia 12.2.2 on macOS ARM64) but is disconnected.
-- Emulator: `Grblv11Emulator` implements the full GRBL v1.1 protocol; portable but has no test hook.
-- Test project: placeholder — `netcoreapp3.1` + `UseWindowsForms=true`, not referenced from `.sln`.
+- Upstream reference: `origin` = fork, `upstream` = arkypita/LaserGRBL. No submodule. `LaserGRBL/` is identical to
+  the baseline.
+- Baseline build: fails on macOS as published, because the .NET Framework 4.0 reference assemblies are missing. The
+  source compiles with Mono's reference assemblies.
+- Native skeleton: `lasergrbl-native/` builds (Avalonia 12.2.2 on macOS ARM64) but contains no upstream code.
+- Emulator: `Grblv11Emulator` covers part of GRBL 1.1. It has a usable interface for tests but runs only on Windows.
+- Upstream test project: Windows only, with 4 test methods; not referenced from `LaserGRBL.sln`.
 - Hardware: **not connected**; no commands sent to physical GRBL.
 
-**Why Phase 01 is not marked "verified":** the audit has substantial findings, but several explicit
-questions require approval — target framework, UI framework, serial implementation, imaging,
-repository layout, upstream tracking. These are recorded as open decisions in
-`docs/architecture/decisions/`.
+**Still open:** UI framework, serial library, settings format and imaging. They are listed in
+`docs/planning/PORTING_AUDIT.md` §14.
 
 ## Phase 02 — Backend migration
 
 Phase 02 is deliberately split into smaller milestones so that each is independently verifiable and
 so that the application can be built incrementally without a wholesale rewrite.
 
-- **02A — Foundation:** portable build and test foundation. Establish a portable Core project
+- **02A — Foundation (complete):** portable build and test foundation. Establish a portable Core project
   targeting the selected supported framework, create the smallest useful test project referencing
   Core, establish a reproducible build and test command, add one minimal infrastructure test,
   confirm the project builds and the test executes on macOS ARM64.
 - **02B — G-code parsing:** migrate only the parser and necessary data structures. Establish
-  behavioral regression tests.
+  behavioral regression tests. Plan: `docs/planning/phases/02b-gcode-parsing.md`.
 - **02C — GRBL response parsing:** parse `ok`, errors, alarms and status messages.
 - **02D — Protocol state and emulator integration:** track controller state and modal information;
   characterize and integrate the emulator.
@@ -77,18 +76,21 @@ Only after those would command streaming, controller connection and UI integrati
 
 ## Phase 03 — Native desktop shell
 
-- **03A — UI foundation:** establish a cross-platform UI and native ARM64 launch.
-- **03B — Serial integration:** simulated transport, controller connection and status.
+- Establish a cross-platform UI and native ARM64 launch.
 
-## Phase 04 — Minimum usable application
+## Phase 04 — Serial integration and simulated connection
+
+- Simulated transport, controller connection and status.
+
+## Phase 05 — Minimum usable application
 
 - Existing G-code, preview, streaming, pause, stop, origin and jogging.
 
-## Phase 05 — Daily-driver features
+## Phase 06 — Daily-driver functionality
 
 - Raster, SVG, power/speed controls, settings and custom buttons.
 
-## Phase 06 — Feature parity and distribution
+## Phase 07 — Packaging, parity and validation
 
 - Remaining features, platform builds, packaging and hardware validation.
 

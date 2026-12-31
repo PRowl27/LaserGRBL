@@ -1,135 +1,100 @@
 # Architecture overview
 
-**Status: Verified by inspection on macOS ARM64 (dotnet 11.0.101).** Supersedes the "Proposed /
-requires verification" content below, which is retained where it is still a live question.
+**Status:** re-verified 2026-12-30 after Phase 02A. Evidence is in `docs/planning/PORTING_AUDIT.md`.
 
-## Current architecture (Verified)
+## Current architecture
 
-The repository is a single WinForms / .NET Framework 4.0 application in `LaserGRBL/`, plus a
-pre-existing but **empty and disconnected** `lasergrbl-native/` skeleton.
+The original application is a single WinForms project on .NET Framework 4.0. The native port is a separate
+solution, `lasergrbl-native/lasergrbl-native.slnx`, with a `Core` project, a test project that references it,
+and empty projects for the other modules. No upstream code has been migrated yet.
 
 ```
 LaserGRBL/
-├── Core/GrblCore.cs            GRBL v1.1 protocol + G-code dialects (Marlin/Smoothie/Vigo)
-│                                Monolithic class; UI- and serial-coupled.
+├── GrblCommand.cs        G-code line tokenizer; also UI colors and response status
+├── StateBuilder.cs       Modal state, position, arcs and time estimates
+├── GrblFile.cs           File loading and analysis; also drawing and image conversion
+├── Core/                 GrblCore (GRBL protocol, streaming, UI calls) and its
+│                         Marlin, Smoothie and Vigo subclasses
 ├── ComWrapper/
-│   ├── MySerial/                WinForms serial component (Windows-only, dead weight)
-│   ├── RJCP/                   RJCP.IO.Ports — managed portable serial (the portable layer)
-│   ├── WebSocket/               WebSocketSharp (LaserWeb / ESP8266)
-│   └── Emulator.cs             Emulator facade → GrblEmulator.Grblv11Emulator
-├── GrblEmulator/               In-process GRBL v1.1 emulator (protocol logic portable)
-├── Tools/                      Settings, Logger, Json, HiResTimer, Win32 helpers
-├── SharpGL/                    OpenGL scene graph (3D preview) — Windows-only
-├── RasterConverter/           Image → G-code
-├── Hershey/                   Vector font tracing
-├── Autotrace/                 Hershey tracing via autotrace.exe (Windows)
-├── Clipper/                   Native C++ binary (Windows)
-├── Generator/                 Cutting test / power-vs-speed / shake test forms
-└── LaserGRBL.csproj           TargetFrameworkVersion v4.0, WinForms
+│   ├── RJCP/             SerialPortStream; needs libnserial on macOS and Linux
+│   ├── MySerial/         Fork of Mono's SerialPort; needs Mono on macOS and Linux
+│   ├── WebSocket/        WebSocketSharp source
+│   └── Emulator.cs       Connects the application to the emulator
+├── GrblEmulator/         In-process simulation of part of GRBL 1.1
+├── Tools/                Settings, timers, JSON, Windows helpers
+├── SharpGL/              OpenGL preview; Windows only
+├── RasterConverter/      Image to G-code
+├── CsPotrace/            Vectorization; managed C# port of potrace
+├── Clipper/              Polygon clipping; managed C#
+├── Autotrace/            Centerline tracing through autotrace.exe; Windows only
+├── Hershey/              Vector font for generated text
+├── SvgLibrary/, SvgConverter/   SVG import
+└── Generator/            Cutting, power/speed and shake test forms
 ```
 
-**Key structural fact:** `GrblCore` is *not* a portable core. Its constructor is
-`GrblCore(Control syncroObject, PreviewForm cbform, JogForm jogform)` and it directly instantiates
-UI forms, calls `FormsHelper.MainForm`, `ShowDialog`, `MessageBox.Show`, `OpenFileDialog`,
-`ImageFormat`/`ImageCodecInfo` and `Settings.GetObject/SetObject`. The "portable" protocol
-(`GrblVersionInfo`, `GrblConfST`, `GrblCommand`, `ContinuousJog`, `TimeProjection`) is interleaved
-with this coupling inside the same file.
+**Key structural fact:** `GrblCore` is not a portable core. Its constructor takes three WinForms objects, and it
+opens dialogs directly. The G-code parser, by contrast, is mostly free of UI code and is migrated first.
 
-**Phase 02A outcome:** a portable `Core` project and a test project referencing it have been
-established in `lasergrbl-native/`. The `Core` project builds and the test executes natively on
-macOS ARM64. No `GrblCore` code has been migrated.
+## Upstream tracking
 
-**Phase 02A outcome:** a portable `Core` project and a test project referencing it have been
-established in `lasergrbl-native/`. The `Core` project builds and the test executes natively on
-macOS ARM64. No `GrblCore` code has been migrated.
+| Remote or branch | Repository | Role |
+|---|---|---|
+| `upstream` | `arkypita/LaserGRBL` | Original project. Baseline commit `1f9337b`. |
+| `origin` | `PRowl27/LaserGRBL` | This fork |
+| `port-to-native` | local and `origin` | Migration work |
 
-**Phase 02A outcome:** a portable `Core` project and a test project referencing it have been
-established in `lasergrbl-native/`. The `Core` project builds and the test executes natively on
-macOS ARM64. No `GrblCore` code has been migrated.
+No submodule is used. `LaserGRBL/` in this repository is identical to the baseline and stays unmodified.
 
-## Upstream tracking (Verified)
+## Proposed dependency direction
 
-Per the repository configuration, `origin` points to the maintainer's fork and `upstream` points to
-the original project.
-
-```
-arkypita/LaserGRBL          upstream remote
-                            — original project, reference baseline
-PRowl27/LaserGRBL           origin remote
-                            — this fork
-port-to-native              local branch
-                            — migration work
-```
-
-**No submodule is used.** The original source is already in the repository tree, so a remote plus a
-documented baseline commit is sufficient for source comparison. A submodule would add maintenance
-cost without adding capability at this stage.
-
-**Note:** this strategy was **proposed** in the prior audit and is now the configured state. It was
-not independently verified against the upstream repository contents; the upstream revision must be
-confirmed by running `git log upstream/master --oneline -10` before relying on it.
-
-## Proposed dependency direction (retained, now with verified evidence)
-
-``` text
-Desktop (Avalonia, net11.0)
+```text
+Desktop (Avalonia)
     |
-Application / Core (net11.0)
-    |--- G-code parsing and job logic      (Core/, partially portable)
-    |--- GRBL protocol                     (Core/GrblCore.cs, partially portable)
-    |--- Imaging abstractions             (RasterConverter/, Hershey/, Autotrace/)
-    |--- Serial abstraction               (ComWrapper/RJCP/, portable)
+    +--> Protocol     GRBL responses, controller state, streaming
+    |        |
+    |        +--> Core      G-code parsing and analysis, job logic
+    |        +--> Serial    Transport interface and implementations
+    |
+    +--> Imaging      Raster and vector conversion to G-code
              |
-        Platform transport                (RJCP/Native/Unix/, libusb)
+             +--> Core
 ```
 
-The UI must not own protocol state or serial transport details. The protocol must not depend on
-WinForms or a specific UI framework.
+- The UI must not own protocol state or serial transport details.
+- `Core` depends on no other project in the solution, and on no UI framework.
+- G-code parsing belongs in `Core` because the protocol, imaging, preview and emulator all need it. Earlier
+  versions of this document listed it under both `Core` and `Protocol`.
 
-## Proposed modules (retained)
+Do not add modules before evidence supports them.
 
-- **Core:** portable application logic and job management.
-- **Protocol:** GRBL protocol + G-code parsing, subject to verified source boundaries.
-- **Serial:** transport abstraction and platform implementation.
-- **Imaging:** raster/vector conversion.
-- **Desktop:** cross-platform presentation.
-- **Tests:** unit, regression, emulator and integration tests.
+## Target framework
 
-Do not create every module in advance. Introduce boundaries when evidence supports them.
+**Decision:** `net11.0`, accepted by the project owner on 2026-12-30.
 
-## Framework decision (Proposed — not accepted)
+| Target | Support ends | Notes |
+|---|---|---|
+| `net11.0` (STS) | 2028-11-14 | Installed. Phase 02A builds and tests run on it. |
+| `net10.0` (LTS) | 2028-11-14 | Not installed. Still rounds `(decimal)double` to 15 digits, as the original does, according to Microsoft. Not tested here. |
+| `net9.0`, `net8.0` | 2026-11-10 | Out of support. Not candidates. |
 
-**Decision: Pending.** The working proposal is `net11.0` + Avalonia 12.2.2. This is **not** an
-accepted target. Per `AGENTS.md`, treat Avalonia, target framework versions and dependency
-replacements as proposals until verified and accepted.
+Dates are from <https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core>, checked 2026-12-30.
 
-**Evidence:**
+**Why `net11.0`:** it is supported for as long as `net10.0` and needs nothing new installed. Its numeric
+differences from .NET Framework (see `PORTING_AUDIT.md` §12) make exact comparison harder, but `net10.0` is
+expected to share two of the three, so the tests need tolerances either way. Phase 02B uses nothing specific to
+either version, so changing the target later means editing one line per project.
 
-| Question | Answer |
-|---|---|
-| Which SDK is installed and working? | dotnet 11.0.101 (`/opt/homebrew/Cellar/dotnet/11.0.101/`). |
-| Which target frameworks are supported for the intended lifetime of the project? | net8.0, net9.0, net10.0, net11.0 — all supported by SDK 11. |
-| Which framework supports the necessary dependencies on all three operating systems? | Avalonia (managed, cross-platform). |
-| Which framework is easiest to maintain and distribute? | Avalonia (managed, cross-platform). |
+## UI framework (proposed, not accepted)
 
-**Rationale:** `net11.0` is the natural target given the installed SDK, and Avalonia 12.2.2 is
-verified to build natively on macOS ARM64. However, this is a **proposal**, not an accepted decision.
-Before choosing a framework, verify lifecycle, source compatibility, macOS ARM64 / Linux / Windows
-target support and packaging requirements. Do not upgrade the framework solely because it is newer.
-
-**Note:** the existing `lasergrbl-native/src/Core/Core.csproj` already targets `net11.0` with
-`ImplicitUsings: enable` and `Nullable: enable`. This is the basis for the proposal.
+Avalonia 12.2.2 builds on macOS ARM64. Launching it has not been tested. The decision is needed by Phase 03.
 
 ## Open questions
 
-- Existing module boundaries and UI coupling — **Answered**: `GrblCore` is monolithic and
-  UI-coupled; see `PORTING_AUDIT.md` §9.
-- Emulator integration strategy — **Answered**: drive `Grblv11Emulator` through its `SendMessage`
-  event; see `PORTING_AUDIT.md` §5.
-- Serial transport and async model — **Answered**: `RJCP.SerialPortStream` + libusb on Unix/macOS,
-  `WinNativeSerial` on Windows.
-- Target framework and UI framework — **Proposed**: `net11.0` + Avalonia 12.2.2 is the working
-  proposal, not accepted.
-- Repository layout and upstream tracking strategy — **Answered**: `origin` = fork, `upstream` =
-  arkypita/LaserGRBL, no submodule.
-- Packaging and upstream synchronization — **Open**.
+- **UI framework:** Avalonia is proposed above.
+- **Serial library:** open. Neither implementation in the repository works on macOS as it stands; see
+  `PORTING_AUDIT.md` §4. Needed by Phase 04.
+- **Emulator integration:** the interface is suitable for tests (bytes in through `ManageMessage`, text out
+  through a delegate), but its Windows dependencies must be replaced first; see `PORTING_AUDIT.md` §5. Needed by
+  Phase 02D.
+- **Settings and project file format:** open, because `BinaryFormatter` was removed from .NET.
+- **Packaging and upstream synchronization:** open.

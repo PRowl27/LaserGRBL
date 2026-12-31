@@ -3,9 +3,9 @@ namespace Core
     /// <summary>
     /// Portable foundation marker.
     ///
-    /// This file exists to establish that <see cref="Core.Core"/> is a buildable, portable project
-    /// targeting <see cref="Core.Core"/>. It is intentionally minimal: Phase 02A does not migrate
-    /// GrblCore, serial communication, imaging or rendering code.
+    /// This file exists to establish that the Core project is buildable, portable and referenced by
+    /// the test project. It is intentionally minimal: Phase 02A does not migrate GrblCore, serial
+    /// communication, imaging or rendering code.
     /// </summary>
     public static class CoreFoundation
     {

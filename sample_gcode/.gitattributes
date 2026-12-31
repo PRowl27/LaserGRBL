@@ -1,0 +1,2 @@
+# Store samples byte for byte. Some mix CRLF and LF, and the parser tests need the original line endings.
+*.nc -text

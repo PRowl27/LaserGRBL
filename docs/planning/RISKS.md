@@ -1,81 +1,42 @@
 # Risk register
 
-**Status: Phase 01 — feasibility complete. Phase 02A — Foundation complete.** Supersedes the "Unverified /
-Open" statuses below, which were carried over from the prior audit and are not independently
-verified.
+**Status:** re-verified 2026-12-30, after Phase 02A. Evidence for each finding is in `PORTING_AUDIT.md` at the
+section shown.
 
-## Phase 02A results
+Mitigations are proposals, not accepted decisions. Do not install or upgrade anything only because it is named
+here. The first usable milestone loads existing G-code files, so raster conversion, vector tracing and advanced
+preview rendering stay off the critical path.
 
-Phase 02A established the portable build and test foundation. Results:
+## Confirmed
 
-| Check | Result |
+| Risk | Evidence | Proposed mitigation | Needed by |
+|---|---|---|---|
+| **The parser misreads some valid G-code, and its results move the machine.** Framing buttons use the parsed range, resume-from-line moves to the parsed position, and two defects change the text that is sent. | `phases/02b-gcode-parsing.md` | Port the behavior as it is, with a test for each known defect. Fix defects only as approved, separate changes. Accepted 2026-12-30. | 02B; the remaining fixes must be decided before 05 |
+| **Numbers differ between .NET Framework and .NET 11** | §12 | Compare against the original with defined tolerances. | 02B, then every phase that generates G-code |
+| **Only one real G-code sample** | `sample_gcode/sailfish_point.nc`, a raster job | Write synthetic fixtures for the rest. Add a real vector job with arcs when one is available. | 02B |
+| **The emulator does not run outside Windows and covers only part of GRBL 1.1** | §5 | Replace its Windows dependencies in 02D. Do not treat a passing emulator test as proof of error handling. | 02D |
+| **No USB serial implementation works on macOS** | §4 | Choose between `System.IO.Ports` and `SerialPortStream` with `libnserial`. | 04 |
+| **`BinaryFormatter` was removed from .NET** | §3 | Choose a new format for settings and projects. | First phase that saves anything |
+| **`GrblCore` is coupled to the UI** | §3 | Extract protocol logic in small steps. | 02C, 02D |
+| **WinForms has no macOS or Linux implementation** | §11 | Rebuild the UI on Avalonia (candidate). | 03 |
+| **GDI+ is Windows only** | §3 | Choose a rendering and imaging library when requirements are known. | 05, 06 |
+| **Win32 and registry code** | §3 | Keep it out of the shared projects. | Ongoing |
+
+## Open
+
+| Risk | Proposed mitigation |
 |---|---|
-| Portable Core project | **SUCCEEDED** — `lasergrbl-native/src/Core/Core.csproj` builds (net11.0). |
-| Test project | **SUCCEEDED** — `lasergrbl-native/tests/Core.Tests/Core.Tests.csproj` builds. |
-| Test execution | **PASSED** — 1 test, 0 failed, on macOS ARM64 (net11.0). |
+| **Physical machine safety** | Hardware isolation and human-gated validation, as set out in `AGENTS.md`. |
+| **Upstream divergence** | Leave `LaserGRBL/` unchanged. Check it with the command in `PORTING_AUDIT.md` §1. |
+| **Unverified platforms** | Linux and Windows builds have not been tried. Report them as untested until they have. |
+| **Dependency and licensing** | Check that a package exists, who publishes it and its license before proposing it. Three packages named in earlier documents did not exist (§4). |
+| **Loss of user work** | Check Git status first, use focused branches, and get approval for destructive actions. |
 
-**Files added:**
-- `lasergrbl-native/src/Core/Foundation.cs` — portable foundation marker.
-- `lasergrbl-native/tests/Core.Tests/Core.Tests.csproj` — test project referencing `Core`.
-- `lasergrbl-native/tests/Core.Tests/FoundationTests.cs` — minimal infrastructure test.
+## Closed
 
-**Caveat:** this verifies the build and test infrastructure only. It does **not** verify any
-migrated behavior, because Phase 02A does not migrate `GrblCore`. Cross-compilation alone does not
-prove runtime compatibility — the test is an infrastructure test, not a behavioral test.
-
-## Hypothesis policy
-
-Entries in the **Open** column are *proposed mitigations*, not accepted decisions. Do not install or
-upgrade any of them merely because they appear here. In particular: **do not start installing every
-suggested replacement library.** The first usable milestone involves loading existing `.nc` files,
-not generating G-code from images. Raster conversion, vector tracing and advanced preview rendering
-can remain outside the critical path.
-
-## Confirmed findings
-
-| Risk | Status | Evidence |
-|---|---|---|
-| **Baseline build cannot run on macOS** | **Confirmed blocker** | `dotnet build LaserGRBL/LaserGRBL.csproj -v minimal` → `Build FAILED.` `error MSB3644: The reference assemblies for .NETFramework,Version=v4.0 were not found.` |
-| **WinForms has no macOS/Linux implementation** | **Confirmed blocker** | `System.Windows.Forms` referenced throughout `LaserGRBL/`; no cross-platform equivalent in .NET 10/11. |
-| **`.NET Framework 4.0` target** | **Confirmed blocker** | `TargetFrameworkVersion="v4.0"` in `LaserGRBL/LaserGRBL.csproj`. |
-| **`GrblCore` coupled to UI** | **Confirmed** | `GrblCore` constructor takes `Control`, `PreviewForm`, `JogForm`; directly instantiates UI forms, calls `MessageBox.Show`/`OpenFileDialog`/`ImageCodecInfo`/`Settings.GetObject`. |
-| **`lasergrbl-native/` skeleton disconnected** | **Confirmed** | `Desktop.csproj` has no `ProjectReference` to `Core`/`Protocol`/`Serial`/`Imaging`. |
-| **Test project is a placeholder** | **Confirmed** | `LaserGRBL.Tests/LaserGRBL.Tests.csproj` targets `netcoreapp3.1` with `UseWindowsForms=true`, not referenced from `LaserGRBL.sln`. |
-| **Upstream tracking** | **Mitigated** | `origin` = fork, `upstream` = arkypita/LaserGRBL. See §1.1. |
-
-## Open risks (proposed mitigations — not accepted)
-
-| Risk | Proposed mitigation | Notes |
-|---|---|---|
-| **Win32 P/Invoke layer** | Split by `#if` platform | `Tools/WinAPI.cs`, `Tools/OSHelper.cs`, `Tools/HiResTimer.cs`, `Tools/TaskScheduler.cs`, `UserControls/ThemeMgr.cs`, `UserControls/FlatComboBox.cs`, `RJCP/Native/WinNativeSerial.cs`. |
-| **Registry access (`HARDWARE\DEVICEMAP\SERIALCOMM`)** | Cross-platform device enumeration | `ComWrapper/MySerial/SerialPort.cs:564`, `RJCP/Native/WinNativeSerial.cs:92,120,152,176,186`, `Tools/OSHelper.cs:960`. |
-| **`Microsoft.VisualBasic` (Mono-only) `using`** | Remove dead weight | `Tools/HiResTimer.cs:12`, `Tools/Serializer.cs:7`. No VB-specific constructs found — dead weight, not a hard blocker. |
-| **`System.Drawing`** | SkiaSharp | `Tools/Graph.cs`, `Tools/DoubleBufferBmp.cs`, `SharpGL/`, `EmulatorUI.cs`. Investigate actual use first; defer rendering decisions until preview requirements are known. |
-| **`System.Management`** | Replace — likely only used for machine detection | Referenced in `LaserGRBL.csproj`; no direct usage found in source. |
-| **`MySerialPort` (WinForms serial)** | `RJCP.SerialPortStream` | `ComWrapper/MySerial/SerialPort.cs` — Windows-only. |
-| **`SharpGL` OpenGL scene graph** | SkiaSharp / Avalonia rendering | `SharpGL/` — heavy, deferred. |
-| **`Clipper` native C++** | `ClipperLib` or `potrace` | `Clipper/Clipper.cs`. Verify the existing implementation and licensing; these aren't interchangeable. |
-| **`CsPotrace`** | `potrace` CLI (installed, 1.16) | `Autotrace/Autotrace.cs`. Compare functionality, distribution and integration costs first. |
-| **`Autotrace` (Hershey, `autotrace.exe`)** | `libart` CLI (installed, 2.3.21) | `Autotrace/autotrace.exe`. Verify actual functionality; libart is not automatically a substitute for AutoTrace. |
-| **`TaskScheduler` (Windows Task Scheduler)** | Cross-platform scheduler | `Tools/TaskScheduler.cs`. |
-| **`DataProtector` (DP API)** | Cross-platform file encryption | `Tools/DataProtector.cs`. |
-| **`OSHelper` Win32 sections** | Cross-platform file/system helpers | `Tools/OSHelper.cs`. |
-| **`HiResTimer` QPC drift** | Cross-platform high-resolution timer | `Tools/HiResTimer.cs` — QPC frequency correction logic. |
-| **Upstream divergence** | Preserve reference and document changes; prefer small migrations | Original source remains unchanged unless a separately approved compatibility fix is required. |
-| **Protocol behavior regression** | Existing emulator, mocks and regression tests after verification | `GrblEmulator/Grblv11Emulator.cs`. |
-| **Physical machine safety** | Hardware isolation and human-gated validation | No hardware connected; no commands sent to physical GRBL. |
-| **Cross-platform build mismatch** | Separate build, launch and runtime verification | Baseline build fails on macOS. |
-| **Legacy UI coupling** | Audit source boundaries before choosing migration sequence | `GrblCore` constructor takes `Control`, `PreviewForm`, `JogForm`; directly instantiates UI forms. |
-| **Dependency or licensing issues** | Verify packages, binaries, attribution and distribution requirements | `WebSocketSharp` is referenced implicitly; not vendored in the repo. |
-| **Agent overwriting user work** | Git status checks, focused branches and explicit approval for destructive actions | Only `PROMPT.md` is modified; `lasergrbl-native/` is pre-existing. |
-
-## Notes
-
-- **Confirmed fixable**: the `Microsoft.VisualBasic` `using` directives in `Tools/HiResTimer.cs` and
-  `Tools/Serializer.cs` are dead weight — no VB-specific constructs are used, so removing them makes
-  both files portable. Remove them in the new port only after compiling the files and checking their
-  transitive dependencies.
-- **Confirmed**: the baseline build fails on macOS due to missing .NET Framework 4.0 reference
-  assemblies. This is a hard blocker for building the unmodified source.
-- **Confirmed**: the `lasergrbl-native/` skeleton is disconnected — no `ProjectReference` chains.
-- **Open**: all remaining risks are unverified and require investigation in Phase 02.
+| Risk | Outcome |
+|---|---|
+| **Upstream source cannot be built on macOS** | It compiles with Mono's reference assemblies; see `docs/development/building.md`. |
+| **Upstream baseline not confirmed** | Confirmed: `1f9337b`, and the source here is identical to it. |
+| **`Microsoft.VisualBasic` references** | Harmless. The namespace exists on .NET 11. |
+| **Clipper is a native binary** | It is managed C# source. |
