@@ -1,12 +1,12 @@
 diff --git a/avr/eeprom.c b/avr/eeprom.c
-index f6494df..91502dd 100644
+index f6494df..9d4154b 100644
 --- a/avr/eeprom.c
 +++ b/avr/eeprom.c
 @@ -22,6 +22,7 @@
  */
  
  #include <stdio.h>
-+void sei(void); /* scratch patch */
++void sei(void); /* changed */
  #define MAX_EEPROM_SIZE 4096   //4KB EEPROM in Mega
  
  
@@ -14,19 +14,19 @@ index f6494df..91502dd 100644
    FILE* fp = eeprom_fp();
    if (fseek(fp,addr,SEEK_SET)) { return; } //no such address
    fputc(new_value, fp);
-+  sei(); /* scratch patch: the real eeprom.c ends with this too */
++  sei(); /* changed: the real eeprom.c ends with this too */
  }
  
  
 diff --git a/avr/interrupt.c b/avr/interrupt.c
-index bf66458..931bb9c 100644
+index bf66458..2540876 100644
 --- a/avr/interrupt.c
 +++ b/avr/interrupt.c
 @@ -32,8 +32,15 @@ isr_fp ovf_vect[6]={0};
  isr_fp wdt_vect = 0;
  isr_fp pc_vect = 0;
  
-+/* scratch patch: cli() really keeps interrupts out, as on the controller.
++/* changed: cli() really keeps interrupts out, as on the controller.
 +   The interrupt thread holds the lock while a handler runs and starts one only if SEI is set. */
 +#include <pthread.h>
 +static pthread_mutex_t irq_lock = PTHREAD_MUTEX_INITIALIZER;
@@ -57,14 +57,14 @@ index bf66458..931bb9c 100644
     }
    }
 diff --git a/platform_LINUX.c b/platform_LINUX.c
-index 426d6c3..27e1681 100644
+index 426d6c3..41126b2 100644
 --- a/platform_LINUX.c
 +++ b/platform_LINUX.c
 @@ -33,6 +33,9 @@
  //any platform-specific setup that must be done before sim starts here
  void platform_init()
  {
-+  setvbuf(stdin, NULL, _IONBF, 0); /* scratch patch: read one byte at a time */
++  setvbuf(stdin, NULL, _IONBF, 0); /* changed: read one byte at a time */
 +  setvbuf(stdout, NULL, _IONBF, 0);
 +
  }
@@ -75,23 +75,65 @@ index 426d6c3..27e1681 100644
    struct timespec ts;
    clock_gettime(CLOCK_MONOTONIC,&ts);
 -  timestamp = ts.tv_sec*1e9+ts.tv_nsec;
-+  timestamp = (uint32_t)((uint64_t)ts.tv_sec*1000000000ULL+ts.tv_nsec); /* scratch patch */
++  timestamp = (uint32_t)((uint64_t)ts.tv_sec*1000000000ULL+ts.tv_nsec); /* changed */
    if (gTimeBase== 0){gTimeBase=timestamp;}
    return timestamp - gTimeBase;;
  }
 diff --git a/serial.c b/serial.c
-index 5fd57db..321585f 100644
+index 5fd57db..7490a5f 100644
 --- a/serial.c
 +++ b/serial.c
-@@ -68,7 +68,10 @@ void simulate_read_interrupt(){
+@@ -36,9 +36,32 @@ uint8_t orig_serial_read();
+ 
+ //used to inject a sleep in grbl main loop, 
+ // ensures hardware simulator gets some cycles in "parallel"
++/* changed: grbl's code runs on one thread and its interrupts on another. Without the lock, the main thread can see
++   the new head of a buffer before the new byte, so a line arrives garbled about once in 1000 lines on ARM. */
++void sei(void); void cli(void);
++void orig_serial_write(uint8_t data);
++extern volatile uint8_t serial_tx_buffer_head;
++extern volatile uint8_t serial_tx_buffer_tail;
++
+ uint8_t serial_read() {
+   platform_sleep(0);
+-  return orig_serial_read();
++  uint8_t enabled = io.sreg & SEI;
++  cli();
++  uint8_t data = orig_serial_read();
++  if (enabled) { sei(); }
++  return data;
++}
++
++void serial_write(uint8_t data) {
++  uint8_t next_head = serial_tx_buffer_head + 1;
++  if (next_head > TX_BUFFER_SIZE) { next_head = 0; }
++  while (next_head == serial_tx_buffer_tail) { // the interrupt has to make room, so wait without the lock
++    if (sys_rt_exec_state & EXEC_RESET) { return; }
++  }
++  uint8_t enabled = io.sreg & SEI;
++  cli();
++  orig_serial_write(data);
++  if (enabled) { sei(); }
+ }
+ 
+ 
+@@ -68,7 +91,10 @@ void simulate_read_interrupt(){
  
  extern volatile uint8_t serial_rx_buffer_head;
  extern volatile uint8_t serial_rx_buffer_tail;
 -void simulate_serial(){
-+int sim_irq_enter(void); void sim_irq_leave(void); /* scratch patch */
++int sim_irq_enter(void); void sim_irq_leave(void); /* changed */
 +static void serial_interrupts(void);
 +void simulate_serial(){ if (sim_irq_enter()) { serial_interrupts(); sim_irq_leave(); } }
 +static void serial_interrupts(void){
    simulate_write_interrupt();
    uint8_t head = serial_rx_buffer_head+1;
    if (head==RX_BUFFER_SIZE) { head = 0; }
+diff --git a/serial_hooks.h b/serial_hooks.h
+index b56d39e..728d6d5 100644
+--- a/serial_hooks.h
++++ b/serial_hooks.h
+@@ -1,2 +1,3 @@
+ #define serial_read orig_serial_read
++#define serial_write orig_serial_write
+ 
