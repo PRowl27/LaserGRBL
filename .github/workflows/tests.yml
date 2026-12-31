@@ -1,0 +1,21 @@
+name: Tests
+on:
+  push:
+    branches: [port-to-native]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 11.0.x
+      - run: dotnet build lasergrbl-native/lasergrbl-native.slnx -warnaserror
+      - run: dotnet test lasergrbl-native/lasergrbl-native.slnx --no-build
