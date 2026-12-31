@@ -1,0 +1,97 @@
+diff --git a/avr/eeprom.c b/avr/eeprom.c
+index f6494df..91502dd 100644
+--- a/avr/eeprom.c
++++ b/avr/eeprom.c
+@@ -22,6 +22,7 @@
+ */
+ 
+ #include <stdio.h>
++void sei(void); /* scratch patch */
+ #define MAX_EEPROM_SIZE 4096   //4KB EEPROM in Mega
+ 
+ 
+@@ -66,6 +67,7 @@ void eeprom_put_char( unsigned int addr, unsigned char new_value ) {
+   FILE* fp = eeprom_fp();
+   if (fseek(fp,addr,SEEK_SET)) { return; } //no such address
+   fputc(new_value, fp);
++  sei(); /* scratch patch: the real eeprom.c ends with this too */
+ }
+ 
+ 
+diff --git a/avr/interrupt.c b/avr/interrupt.c
+index bf66458..931bb9c 100644
+--- a/avr/interrupt.c
++++ b/avr/interrupt.c
+@@ -32,8 +32,15 @@ isr_fp ovf_vect[6]={0};
+ isr_fp wdt_vect = 0;
+ isr_fp pc_vect = 0;
+ 
++/* scratch patch: cli() really keeps interrupts out, as on the controller.
++   The interrupt thread holds the lock while a handler runs and starts one only if SEI is set. */
++#include <pthread.h>
++static pthread_mutex_t irq_lock = PTHREAD_MUTEX_INITIALIZER;
++static __thread int in_irq = 0;
++int sim_irq_enter(void) { pthread_mutex_lock(&irq_lock); if (io.sreg&SEI) { in_irq=1; return 1; } pthread_mutex_unlock(&irq_lock); return 0; }
++void sim_irq_leave(void) { in_irq=0; pthread_mutex_unlock(&irq_lock); }
+ void sei() {io.sreg|=SEI;}
+-void cli() {io.sreg&=~SEI;}
++void cli() { if (in_irq) return; pthread_mutex_lock(&irq_lock); io.sreg&=~SEI; pthread_mutex_unlock(&irq_lock); }
+ 
+ 
+ 
+@@ -118,7 +125,7 @@ void timer_interrupts() {
+     if ((io.timsk[i]&(1<<SIM_OCC)) && io.tcnt[i]==(io.ocrc[i]&bitmask)) io.tifr[i]|=(1<<SIM_OCC);
+ 
+     //call any triggered interupts
+-    if (ien && io.tifr[i]) {
++    if (io.tifr[i] && sim_irq_enter()) {
+       if (compa_vect[i] && (io.tifr[i]&(1<<SIM_OCA))) {
+        compa_vect[i]();
+        io.tifr[i]&=~(1<<SIM_OCA);
+@@ -132,6 +139,7 @@ void timer_interrupts() {
+        ovf_vect[i]();
+        io.tifr[i]&=~(1<<SIM_TOV);
+       }
++      sim_irq_leave();
+     }
+    }
+   }
+diff --git a/platform_LINUX.c b/platform_LINUX.c
+index 426d6c3..27e1681 100644
+--- a/platform_LINUX.c
++++ b/platform_LINUX.c
+@@ -33,6 +33,9 @@
+ //any platform-specific setup that must be done before sim starts here
+ void platform_init()
+ {
++  setvbuf(stdin, NULL, _IONBF, 0); /* scratch patch: read one byte at a time */
++  setvbuf(stdout, NULL, _IONBF, 0);
++
+ }
+ 
+ //cleanup int here;
+@@ -47,7 +50,7 @@ uint32_t platform_ns()
+   static uint32_t timestamp;
+   struct timespec ts;
+   clock_gettime(CLOCK_MONOTONIC,&ts);
+-  timestamp = ts.tv_sec*1e9+ts.tv_nsec;
++  timestamp = (uint32_t)((uint64_t)ts.tv_sec*1000000000ULL+ts.tv_nsec); /* scratch patch */
+   if (gTimeBase== 0){gTimeBase=timestamp;}
+   return timestamp - gTimeBase;;
+ }
+diff --git a/serial.c b/serial.c
+index 5fd57db..321585f 100644
+--- a/serial.c
++++ b/serial.c
+@@ -68,7 +68,10 @@ void simulate_read_interrupt(){
+ 
+ extern volatile uint8_t serial_rx_buffer_head;
+ extern volatile uint8_t serial_rx_buffer_tail;
+-void simulate_serial(){
++int sim_irq_enter(void); void sim_irq_leave(void); /* scratch patch */
++static void serial_interrupts(void);
++void simulate_serial(){ if (sim_irq_enter()) { serial_interrupts(); sim_irq_leave(); } }
++static void serial_interrupts(void){
+   simulate_write_interrupt();
+   uint8_t head = serial_rx_buffer_head+1;
+   if (head==RX_BUFFER_SIZE) { head = 0; }

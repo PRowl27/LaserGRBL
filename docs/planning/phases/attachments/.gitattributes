@@ -1,0 +1,2 @@
+# Keep the exact bytes. Some lines of the patched files end in CRLF.
+*.patch -text
