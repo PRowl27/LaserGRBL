@@ -18,4 +18,10 @@ jobs:
         with:
           dotnet-version: 11.0.x
       - run: dotnet build lasergrbl-native/lasergrbl-native.slnx -warnaserror
-      - run: dotnet test lasergrbl-native/lasergrbl-native.slnx --no-build
+      # Without the simulated GRBL, the tests that need it are skipped. They must not hide the other tests if it fails to build.
+      - name: Build the simulated GRBL
+        if: ${{ !cancelled() && runner.os != 'Windows' }}
+        run: lasergrbl-native/tests/SimulatedGrbl/build.sh
+      - name: Tests
+        if: ${{ !cancelled() }}
+        run: dotnet test lasergrbl-native/lasergrbl-native.slnx --no-build
