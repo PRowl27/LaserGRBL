@@ -3,7 +3,8 @@
 **Objective:** port LaserGRBL to native macOS Apple Silicon and Linux and keep Windows support where feasible. Build a
 maintainable fork, preserve upstream behavior and G-code compatibility, and avoid unnecessary divergence.
 
-**Revised 2026-12-31.** This version replaces the earlier phases 02C to 07.
+**Revised 2026-12-31.** This version replaces the earlier phases 02C to 07. **Revised 2027-01-01:** details for 04, 05 and v0.1, and the
+proposals R14 to R17. No accepted decision was changed. On the same day the project owner accepted R4 to R11.
 
 ## How to use these plans
 
@@ -58,10 +59,10 @@ port.
 
 **Accepted** by the project owner: `net11.0`, ADR 0001 (incremental port), the phase order above, fixing the parsing
 errors before the viewer, a simulated GRBL instead of the original's emulator, automatic tests on GitHub, an open list
-of postponed features, and R1 to R3 by starting Phase 03.
+of postponed features, R1 to R3 by starting Phase 03, and R4 to R11 on 2027-01-01.
 
-**Recommended.** The plans are written on the basis of these. The project owner can confirm or change them before the
-phase in the last column starts.
+**Recommended, still open:** R12 to R17. The plans are written on the basis of these. The project owner can confirm or change them
+before the phase in the last column starts. The table also keeps the accepted ones, R1 to R11, with their reasons.
 
 | # | Subject | Recommendation | Reason | Phase |
 |---|---|---|---|---|
@@ -74,13 +75,17 @@ phase in the last column starts.
 | R7 | Laser mode off (`$32=0`) | Refuse to start a job | A pause then leaves the laser burning in place (3 of 3 in simulation), and `$32=0` is GRBL's default | 05 |
 | R8 | End of a job | `M5`, then `G0 X0 Y0`. No Z move. | The original also sends `Z0`, which can drive a head into the work | 05 |
 | R9 | Lines GRBL would refuse | Do not start the job; show the lines | With R5 the job would stop in the middle | 05 |
-| R10 | Settings | JSON file in the user's application data folder, separate from the original's | The original's format was removed from .NET | 06 |
+| R10 | Settings | JSON file in the user's application data folder, separate from the original's. The application writes it; nobody has to edit it. | The original's format was removed from .NET. JSON support is part of .NET. | 06 |
 | R11 | Laser-on framing | `M4` at 3%, as an ordinary job | `M4` switches off at standstill, and Pause and Stop work | 06 |
 | R12 | SVG import | New reader that follows the SVG standard | 12 errors of the original confirmed by running it, among them burning hidden layers | 08 |
 | R13 | macOS signature | Ad-hoc signature, no Apple notarization at first | Notarization needs a paid Apple account | v0.1 |
+| R14 | Controllers that are not GRBL 1.1 | Three states: supported, unsupported, unknown. Only the first can move or run a job. **Versions above 1.1 are unsupported,** and the others get no status queries. | The earlier plan refused jobs and movement too, but did not say what a newer version or the console may do. The original accepts 1.1 and above. | 04 |
+| R15 | A command without an answer | It keeps its place. After its timeout no new line is sent until the answer, a reset or a new connection. | GRBL's answers have no number. Otherwise every later answer could belong to the wrong line. | 04 |
+| R16 | Power limits | Refuse a job if `$30` or `$31` is unknown, or `$30` is not greater than `$31`. Percentages take `$31` into account. | GRBL then gives full power, even for `S0` (run) | 05 |
+| R17 | Origin after a stop | Extends R6: also select the coordinate system of the start again. Restore nothing if the position is doubtful. | A reset goes back to `G54` (run) | 05 |
 
-R5 to R9 and R11 differ from the original on purpose. They are the changes to controller behavior that `AGENTS.md`
-requires approval for.
+R5 to R9, R11 and R14 to R17 differ from the original on purpose. They are the changes to controller behavior that `AGENTS.md`
+requires approval for. R5 to R9 and R11 have it; R14 to R17 do not yet.
 
 ## Target machine
 
@@ -92,7 +97,7 @@ the following was verified on the machine.
 | Firmware | GRBL 1.1h, 32 bit, with the manufacturer's own versions (latest V45.2) | `$I` and the greeting may differ from standard GRBL. Get the real text before Phase 04. |
 | Connection | USB with a CH340 chip, 115200 baud | The default baud rate fits |
 | Highest speed | 2000 mm/min | The sample file runs at exactly this speed |
-| Spindle | 10,000 rpm | **`$30` may be 10000 and not 1000.** Then `S500` is 5% power, not 50%. Read `$30` before running the sample. |
+| Spindle | 10,000 rpm | **`$30` may be 10000 and not 1000.** Then `S500` is 5% power, not 50%. Read `$30` and `$31` before running the sample; the calculation is in the v0.1 plan. |
 | Laser mode | For its 5.5 W kits: `$32=1` with the laser, `$32=0` with the spindle | `$32=0` is likely when the laser has just been fitted, so R7 matters here |
 | Mode on the machine | "CNC Mode" must be selected before using the laser | First step of the hardware test |
 | Z axis | It has one, unlike most lasers | Supports R8: no Z move at the end of a job |
@@ -102,10 +107,16 @@ Sources, read on 2026-12-31: <https://docs.sainsmart.com/article/8f6ypseduj-cubi
 <https://genmitsu.s3.us-east-1.amazonaws.com/101-60-CUBK/Cubiko_Instruction_EN_DE_JP_250427.pdf>, through a search summary only; and
 search summaries of the manuals of the 5.5 W laser kits for other Genmitsu machines.
 
-## Open question for the project owner
+## Open questions for the project owner
 
-The text that the controller prints for `$I` and `$$`, before Phase 04. Reading it is an action on hardware, so only the project owner does
-it. It also settles `$30`, `$32`, the travel (`$130` to `$132`) and homing (`$22`).
+**1.** The text that the controller prints for `$I` and `$$`, before Phase 04. Reading it is an action on hardware, so only the project owner does
+it. It also settles `$13`, `$30`, `$31`, `$32`, the travel (`$130` to `$132`) and homing (`$22`). Was the laser fitted
+when it was read?
+
+**2.** R12 to R17: confirm or change, each before the phase named in the table. R14 and R15 come first.
+
+**3.** May the workflow on GitHub build the simulated GRBL on Linux and macOS? This is the smallest way to find out whether it works on Linux
+at all. It is step 1 of Phase 04.
 
 The repository is public (stated by the project owner), so automatic tests on GitHub do not use paid minutes.
 
@@ -136,7 +147,7 @@ Firmware changes, cloud or mobile control, redesign without need, and any automa
 |---|---|
 | Every phase | Its acceptance criteria are met or reported as not met; the solution builds with 0 warnings; all tests pass; `LaserGRBL/` is unchanged; documents are updated |
 | 03 | The project owner has opened the application and confirmed what it shows |
-| 04, 05 | Tests pass against recorded answers and against the simulated GRBL |
+| 04, 05 | Tests pass against recorded answers and against the simulated GRBL on macOS. On Linux too, or the blocker in `RISKS.md` is still open and reported. |
 | 06 | The whole operation works against the simulated GRBL. No real port has been opened. |
 | v0.1 | The project owner has approved and carried out the hardware procedure |
 

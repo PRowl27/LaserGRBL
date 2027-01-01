@@ -14,7 +14,7 @@ virtual terminal that they created themselves.
 
 ## Decisions
 
-- **R4, R10 and R11** of the [roadmap](../ROADMAP.md#decisions).
+- **R4, R10 and R11** of the [roadmap](../ROADMAP.md#decisions), accepted on 2027-01-01.
 - **Connecting is always a click.** No automatic connection and no trying of ports.
 - **Simulation is visible.** `--simulate <path to grbl_sim.exe>` connects the window to the simulator and shows a permanent
   "SIMULATION" banner. It is for development only and is not shipped with the simulator.
@@ -49,6 +49,8 @@ public sealed record SerialPortName(string Path, string Display);
 
 ## Machine actions
 
+Every action except Stop jogging, Pause, Stop and Reset also needs: `Ready`, `Supported`, no overdue command, and a known `$13` (all from 04).
+
 | Action | Sends | Allowed when |
 |---|---|---|
 | Jog | `$J=G91G21X10F1000`; axes that move only | `Idle` or `Jog`, no job |
@@ -67,13 +69,15 @@ public sealed record SerialPortName(string Path, string Display);
 - One click is one step. While moving, at most two jogs may wait. Losing window focus while jogging sends `0x85`.
 - **The frame is the drawn range** (`Range.DrawingRange`) in work coordinates. If nothing is drawn, the moving range. Refuse if
   `PositionIsUncertain`. Warn if the frame is larger than the table.
-- **Laser frame:** a program run by `JobRunner`, so that Pause and Stop work. With `P = $30 * 3 / 100`, rounded down, at least 1:
+- **Laser frame:** a program run by `JobRunner`, so that Pause and Stop work. With `P = $31 + ($30 - $31) * 3 / 100`, rounded down, at least 1 (see *Power in percent* in 05):
   `G0 X[left] Y[bottom]` / `M4 S[P]` / `G1 Y[top] F1000` / `G1 X[right]` / `G1 Y[bottom]` / `G1 X[left]` / `M5`. The original uses `M3`.
   Before the first use in a session, show: "The laser will be on at 3%. Wear your goggles."
 
 ## Window
 
 - **Top:** port, baud rate, Connect or Disconnect, controller version.
+- **Controller not supported or not recognized:** the message of 04 stays visible, with the greeting. Machine actions are disabled with this
+  reason. **A command without an answer:** "The controller has not answered …. It may still carry it out." with the button Reset.
 - **State:** the words of the original with its colors: Alarm white on red; Hold and Door black on orange; Run, Jog and Check on
   light green. Always the word too, never only a color. Alarm and error with number and text.
 - **Position:** work position in large digits, machine position smaller, 3 decimals, speed and power.
@@ -85,7 +89,8 @@ public sealed record SerialPortName(string Path, string Display);
 - **View:** a cross at the work position; the carried-out part of the path in another color, updated at most 5 times per second
   through `ToolpathPiece.Command`. Draw both on top of the finished bitmap, not into it.
 - **Console** (closed by default): traffic log of the last 5,000 lines, hiding status queries, and a field for one command.
-  Sending is possible only without a job. `$n=value`, `$RST=` and `$SLP` need a confirmation.
+  Sending is possible only without a job. Spaces and line ends around the text are removed, a tab becomes a space, and nothing is sent for an
+  empty field. Text with several lines is refused, not split. What an unsupported controller accepts is in 04. `$n=value`, `$RST=` and `$SLP` need a confirmation.
 - **Controller settings:** read-only table with number, value, name and unit from the CSV table.
 - **First start:** the original's legal disclaimer, `LegalDisclaimer` in `LaserGRBL/`. Copy its text exactly. Declining closes
   the application.
@@ -112,6 +117,9 @@ One JSON file with `System.Text.Json`: `settings.json` in `LaserGRBL-native` und
   "clickToMove": false, "lastFolder": null, "window": { "x": 0, "y": 0, "width": 1200, "height": 800 }, "disclaimerAccepted": "2026-12-31" }
 ```
 
+**The application writes this file,** when the user changes something in the window. Nobody has to edit it by hand. It is indented so that
+it can be read and repaired. Comments are not kept, because the application rewrites the whole file.
+
 Write to a temporary file and rename it. An unreadable file is renamed to `settings.bad.json`, with a message, and defaults are used.
 Ignore unknown fields. If a newer version wrote it, do not overwrite it. The path is a parameter so that tests never touch the
 real one.
@@ -129,7 +137,7 @@ real one.
 ## Tests
 
 - `MachineActions`: for every action, every machine state and with or without a job: allowed or not, and the exact bytes.
-- Frame of `sailfish_point.nc`: corners X −10.8, Y −14.9, X 10.8, Y 10.7. With `$30=1000` the power is `S30`.
+- Frame of `sailfish_point.nc`: corners X −10.8, Y −14.9, X 10.8, Y 10.7. With `$30=1000` and `$31=0` the power is `S30`; with `$31=100` it is `S127`.
 - Virtual terminal: connect to a scripted controller at its other end, 1,000 lines, close while reading, other end closed.
 - Settings: round trip; broken file; newer version; folder missing; system language `it-IT`.
 - Headless window with the simulated GRBL: connect, open the sample, start, pause, resume, wait for the end; the same with Stop;
@@ -146,4 +154,4 @@ position; close during a job; start again and see that settings were kept.
 - [ ] All tests pass on macOS; Linux from the automatic tests or reported as not run.
 - [ ] The project owner has completed the check above.
 - [ ] No real port was opened, and the report says so.
-- [ ] R4, R10 and R11 are recorded as accepted or changed.
+- [x] R4, R10 and R11 are recorded as accepted or changed.

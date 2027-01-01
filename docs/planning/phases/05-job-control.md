@@ -1,6 +1,7 @@
 # Phase 05 — Job control
 
-**Status:** pending. **Needs:** 04.
+**Status:** pending. **Needs:** 04. **Revised 2027-01-01:** power limits, and position and origin after pause, reset and stop. New
+choices: R16 and R17 in the [roadmap](../ROADMAP.md#decisions).
 
 ## Objective
 
@@ -14,7 +15,7 @@ start check.
 
 ## Decisions
 
-R5 to R9 of the [roadmap](../ROADMAP.md#decisions), with the evidence there. In addition:
+R5 to R9 (accepted on 2027-01-01), R16 and R17 (still proposed) of the [roadmap](../ROADMAP.md#decisions), with the evidence there. In addition:
 
 - **One class owns the job.** The user interface can only ask it to start, pause, resume, stop or reset.
 - **Every failure ends in the same way:** nothing more is sent, the laser is off, and the message says which line failed and
@@ -38,8 +39,10 @@ public sealed record JobProgress(JobPhase Phase, int Sent, int Answered, int Tot
                                  string? Message, int? FailedLine);
 ```
 
-`GrblConnection` gets one more member for this: `bool TrySend(string line, Action<GrblResponse> answered)`. It sends at once
-if the line fits in the buffer, and otherwise returns `false`. Tests use the same method.
+The runner gets a `JobLease` from `GrblConnection.TryBeginJob()` (04) and keeps it until a final phase. While it exists, nobody else can
+send lines. Its member `bool TrySend(string line, Action<CommandResult> answered)` sends at once if the line fits in the buffer, and
+otherwise returns `false`. Tests use the same method. Lines of a job have no timeout and cannot be cancelled one by one: a job ends only
+through the state machine below.
 
 ## Checks before a job
 
@@ -48,8 +51,11 @@ if the line fits in the buffer, and otherwise returns `false`. Tests use the sam
 | Condition | Message to the user |
 |---|---|
 | Not `Ready`, or the machine is not `Idle` | State what it is instead |
-| Not GRBL 1.1 | "Only GRBL 1.1 is supported. This controller says: …" |
+| `Compatibility` is not `Supported` (04) | The message of 04, with the greeting |
 | `$32` is not 1, or unknown | "Laser mode is off. Without it, the laser stays on when a job is paused. Set $32=1 in the controller." |
+| `$30` or `$31` unknown | "The power range of the controller is not known. Connect again." |
+| `$30` is not greater than `$31` | "The power limits are wrong: $30=… must be greater than $31=…. The laser would be at full power all the time." |
+| `$13` unknown | "The unit of the position is not known. Connect again." |
 | No program, or nothing to send | |
 | `file.Problems` not empty | List the first 20 with line numbers |
 | The file has a `$` line | "Controller commands in a file are not sent: line …" |
@@ -62,12 +68,45 @@ if the line fits in the buffer, and otherwise returns `false`. Tests use the sam
 | Width or height of the moving range is greater than `$130` or `$131` | Only the size can be compared. Where the origin lies on the table is not known. |
 | `PositionIsUncertain` | The preview may be wrong |
 | Highest `S` is greater than `$30` | GRBL limits it to 100% |
-| Highest `S` is less than 10% of `$30` | The file was probably made for another `$30`. Always show the highest power in percent of `$30`. |
+| The highest `S` is less than 10% power | The file was probably made for another `$30` |
+| A line has an `S` above 0 but below `$31` | GRBL raises it to `$31`. Show how many lines. |
 | A feed rate is greater than `$110` or `$111` | GRBL limits it |
 | No line switches the laser on | |
 | An override is not 100% | |
 
+The start dialog always shows the lowest (above 0) and highest power of the file as `S` and in percent, with `$30` and `$31`.
+
+### Power in percent
+
+`PowerScale` in `src/Protocol/` is the only place that calculates this. The formula is from GRBL's `spindle_control.c`.
+The limits were also seen in the simulated GRBL: `FS` showed the limited `S` as in this table, for `S` 0 to 2000 with four pairs of `$30` and
+`$31`. `FS` shows an `S` value, not the step, so the steps themselves are from the source only.
+
+| `S` | What GRBL does | Percent |
+|---|---|---|
+| 0 | Off | 0 |
+| Above 0, up to `$31` | Lowest power above zero: 1 of 255 steps | "lowest" (0.4%) |
+| Between `$31` and `$30` | `step = 1 + floor((S − $31) × 254 / ($30 − $31))`, of 255 | `100 × (S − $31) / ($30 − $31)` |
+| `$30` and above | Full power | 100 |
+| Any, **also 0**, if `$30` ≤ `$31` | **Full power, also at standstill** (run, with `M4 S0`) | Job refused |
+
+| | `$30=1000`, `$31=0` | `$30=10000`, `$31=0` | `$30=1000`, `$31=100` |
+|---|---|---|---|
+| `S500` | 50% | 5% | 44.4% |
+| `S` needed for 50% | 500 | 5000 | 550 |
+
+- `S` for a wanted percentage `p` above 0: `$31 + p × ($30 − $31) / 100`.
+- **This is the share of time that the laser is switched on, not its optical power.** The real power of a laser module is not proportional to
+  it in general, and a module may need a minimum before it emits anything.
+- With `M4`, GRBL multiplies `S` by the actual speed divided by `F`, and applies `$31` afterwards. So the value holds only at full speed,
+  and with `$31` above 0 the corners get at least the lowest power (run: `S50` gave 100 with `$31=100`).
+- The power override scales `S` before this calculation. It is 100% after a reset.
+- The 255 steps are those of the Arduino version. *Assumption:* the 32-bit firmware of the target machine uses the same straight line with
+  other steps.
+
 ## What is sent
+
+Before the header, send `$G` and remember the active coordinate system (`G54` to `G59`) for the stop sequence. Then:
 
 1. **Header:** `G90 G21 G94 G17`, then `M5 S0`, then `G0`. The controller then has the same state as the parser at the start. The
    coordinate system is **not** changed, because the origin belongs to it.
@@ -75,8 +114,7 @@ if the line fits in the buffer, and otherwise returns `false`. Tests use the sam
 3. **Footer:** `M5`, `G90 G21`, `G0 X0 Y0`, `G4 P0.01`. GRBL answers `G4` only when all moves are done.
 4. `Finishing` lasts until `G4` is answered **and** a later status says `Idle`. Then `Completed`.
 
-Before writing any line, check that it consists of characters from space to `z` and has no `!`, `?` or `~`. GRBL would take these
-as real-time commands. `GrblCheck` already refuses them, so finding one is an internal error: `Failed`.
+`TrySend` checks every line with `GrblLine` (04). `GrblCheck` already refuses such lines, so finding one is an internal error: `Failed`.
 
 ## State machine
 
@@ -115,13 +153,30 @@ Measured in simulation: no alarm and no lost position in 9 of 9 runs, laser off 
    buffers.
 4. Wait up to 5 s for the greeting. Without it: `Failed`, "The controller did not confirm the stop. Switch off the laser at the
    machine."
-5. Every reset clears the `G92` offset. If the machine is `Idle`, no `ALARM:3` came, and the work offset now differs from the
-   one at the start of the job by more than 0.001 mm: send `G21`, then `G92 X… Y… Z…` with *machine position − offset at the
-   start*, 3 decimals. Check the next `WCO`.
-6. If the machine is in `Alarm`, or step 5 failed: "The position may be wrong. Set the origin again."
+5. Compare the machine position with the one of step 3. If `Hold:0` was seen and they differ by more than `PositionTolerance` (04):
+   the position is lost, go to step 7.
+6. Every reset clears the `G92` offset **and goes back to `G54`.** If the machine is `Idle` and no `ALARM:3` came: send the coordinate
+   system from the start if it was not `G54`. If the work offset then still differs from the one at the start of the job by more than
+   `PositionTolerance`: send `G21`, then `G92 X… Y… Z…` with *machine position − offset at the start*, both in mm, 3 decimals. Check the next
+   `WCO`. Use the machine position reported **after** the reset.
+7. If the machine is in `Alarm`, the position changed, or step 6 failed: "The position may be wrong. Set the origin again." Send no `G92`
+   and no `$X` in this case. A wrong origin that looks right is worse than none.
+
+**What a reset keeps** (run on 2027-01-01):
+
+| | After `Hold:0`, then reset | Reset during a movement, or while jogging |
+|---|---|---|
+| State | `Idle` | `Alarm`, with `ALARM:3` before the greeting. `G21` gives `error:9`. |
+| Machine position | The same to the last decimal, in `G0`, `G1` and `G2` | Still reported, but not reliable: the motors were stopped abruptly |
+| Stored offsets `G54` to `G59` | Kept | Kept |
+| `G92` | Cleared | Cleared |
+| Active coordinate system | `G54`, also if it was `G55` | `G54` |
+
+With these steps the offset came back exactly in 7 of 7 runs: stopped in `G0`, `G1` and `G2`, with `G55`, and with `$13=1`. This is simulation: only
+the hardware test can show whether motors lose steps.
 
 A second Stop during steps 1 and 2 goes to step 3 at once. **Reset** is a separate request: step 3 immediately, from every
-phase, also without a job.
+phase, also without a job. Steps 4 to 7 follow it too. Without a job, "at the start" means the last values before the reset.
 
 ## Messages after a failure
 
@@ -145,10 +200,18 @@ the original in `MIGRATION.md`.
 - Every row of both tables. For every failure row, afterwards assert: phase `Failed`, line number, and **no byte sent after the
   failure except those in the table.**
 - Bytes for the file `G1 X1 F600` / `(note)` / `%` / `G1 X2`, exactly:
-  `G90G21G94G17`, `M5S0`, `G0`, `G1X1F600`, `G1X2`, `M5`, `G90G21`, `G0X0Y0`, `G4P0.01`, each with `\n`. `GrblCommand` removes the spaces.
+  `$G`, `G90G21G94G17`, `M5S0`, `G0`, `G1X1F600`, `G1X2`, `M5`, `G90G21`, `G0X0Y0`, `G4P0.01`, each with `\n`. `GrblCommand` removes the spaces.
 - `error:20` for the third of five waiting lines: the message names the third.
 - Stop during Running, Pausing, Paused, Resuming and Finishing. Stop twice. Stop when the controller never answers.
-- Origin: machine at X30, offset 10 at the start, reset clears it → `G92X20.000Y…Z…` is sent.
+- Origin: machine at X30, offset 10 at the start, reset clears it → `G92X20.000Y…Z…` is sent. The same in inches: reported
+  `MPos:1.1811`, offset `0.3937` → `G92X20.000…`, never `G92X0.787…`.
+- Origin with `G55` at the start: `G55` is sent first, and `G92` only if the offset still differs.
+- **No `G92` is sent** after `ALARM:3`, after a changed machine position, without `Hold:0` and with an alarm, without a greeting, and if the
+  offset is unchanged.
+- The next `WCO` is not the expected one, or `G92` is answered with an error: `Stopped`, with "Set the origin again".
+- The first status after the reset has no `WCO`: wait for one, up to 15 statuses. Never compare with the value from before the reset.
+- Power: every cell of the tables in *Power in percent*; `$30=100` with `$31=100` and `$31=200` blocks; `$31` unknown blocks.
+- A file with `G10 L2 P1 X0` or `G28.1`: nothing follows before its answer.
 - Random test: 10,000 sequences of answers, delays, requests and failures with a fixed seed. Always: at most 127 unanswered
   bytes; no line after `Stopping`; it always reaches a final phase; at most one `~` per Resume.
 
@@ -161,7 +224,16 @@ the original in `MIGRATION.md`.
 | `sailfish_point.nc` complete | `Completed`; machine at X0 Y0; no error; laser output 0 at the end |
 | Pause at 5 places, wait 1 s, resume | Laser output 0 during the pause; same end; the path has no gap |
 | Stop at 10 places | `Stopped`; `Idle`; laser 0; work position the same as before the reset, within 0.01 mm |
-| `G92` origin at X10 Y10, then stop | Offset restored |
+| Pause in the middle of `G0`, `G1`, `G2` and in a corner; 1 s; resume | `MPos` and `WCO` do not change during `Hold:0`; afterwards the end is the same as without a pause |
+| Pause, then Stop | Position of `Hold:0` kept; origin restored |
+| Stop in the middle of `G0`, `G1`, `G2`, with 10 more moves waiting | Machine position after the reset = the one at `Hold:0`; none of the waiting moves runs in the next 2 s |
+| Origin by `G92` at X10 Y10; by `G10 L2 P1`; by both; in `G55` | Work offset after Stop = at the start, within `PositionTolerance`; stored offsets unchanged |
+| The same four with `$13=1` | The same |
+| The file changes the offset itself (`G92`, `G55`, `G10 L2 P1`) before Stop | The offset **of the start** is active again. `G10` has changed the stored value for good; the message says so. |
+| After Stop: go to the origin, then run the same job again | It ends at the same machine position as the first time |
+| Reset without a pause, during `G1` and during a jog | `Alarm`, `Failed` or no job; no `G92`, no `$X`; the message about the origin; stored offsets unchanged |
+| Reset while `Idle`, with a `G92` origin, without a job | Origin restored in the same way |
+| Stop three times in a row, each after a new start | The origin does not drift: the difference after the third is not greater than after the first |
 | `G1 X10 F600` / `G41` / `G1 X20`, sent past the start check | `Failed`, line 2, error 20 |
 | `M0` in the file | Paused with its cause; continues after Resume |
 | Simulator process ended in the middle | `Failed` within 1 s |
@@ -171,7 +243,9 @@ the original in `MIGRATION.md`.
 
 - [ ] All tests pass; the ones with the simulator were really run on macOS, 3 times in a row.
 - [ ] No code path sends a line without the start checks, except single commands that the user gives.
-- [ ] The project owner has confirmed R5 to R9.
+- [x] The project owner has confirmed R5 to R9.
+- [ ] The project owner has confirmed R16 and R17.
+- [ ] Position and origin: every row above passes, or the report names it.
 - [ ] The report says that nothing was tested on hardware.
 
 ## Traps

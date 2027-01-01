@@ -101,7 +101,7 @@ are missing. When calling it from other code under Mono:
 
 ## Simulated GRBL
 
-GRBL's own 1.1h firmware can run as a normal program. It connects to nothing. Building it needs Git, make, a C compiler and a
+GRBL's own 1.1h firmware can run as a normal program, `grbl_sim.exe`. It connects to nothing. Building it needs Git, make, a C compiler and a
 network connection. The tests do not need it, because its answers are recorded.
 
 ```bash
@@ -117,7 +117,31 @@ lasergrbl-native/tests/SimulatedGrbl/record-check.sh
 | `grbl_sim.exe` | The controller, on standard input and output. Byte 6 ends it. |
 | `gvalidate.exe` | Checks a file. Its exit code is GRBL's first error number, or 0. It never ends after a valid arc or `M0`. |
 
-Both are normal macOS programs despite their names. The scripts are written for Linux too, but have not been tried there.
+Both are normal macOS programs (arm64) despite their names.
+
+### Source and license
+
+| Part | Source | Commit | License |
+|---|---|---|---|
+| Firmware | <https://github.com/gnea/grbl> | `bfb67f0c7963fe3ce4aaf8a97f9009ea5a8db36e`; reports `[VER:1.1h.20190830:]` | GPL version 3 or later |
+| Simulator | <https://github.com/grbl/grbl-sim>. It calls itself experimental and has no version numbers. | `9bdd1654c7eb6cacf03e35340b38c962bcebe013` | GPL version 3 or later (source files; `LICENSE.md` has the text of version 3) |
+| Our changes | `docs/planning/phases/attachments/grbl-sim-fixes.patch` | In this repository | Same as the simulator |
+
+On 2027-01-01 both commits were still the newest of their repositories. We always build it from
+source and use no finished program from elsewhere. It is not part of our packages. If that changes, the GPL requires its source to be offered too.
+
+**What `build.sh` does:** fetches both commits, puts the simulator into the firmware's `grbl/grbl-sim/` folder, applies the patch, and runs
+`make PLATFORM=LINUX LINUX_LIBRARIES=-pthread FLAGS="-g -O2 -fcommon …" new`. Then it starts the program and compares its version. `PLATFORM=LINUX` is
+right for macOS too: it selects the simulator's POSIX source file. The library `rt` is left out because macOS does not have it.
+
+### Platforms
+
+| Platform | State | Evidence |
+|---|---|---|
+| macOS 27.2, Apple Silicon, Apple clang 21 | **Verified** | Built and run again on 2027-01-01 from the pinned commits |
+| Linux | **Not verified. Open blocker** for protocol tests there, see `docs/planning/RISKS.md` | The simulator's README lists Linux as supported. All quoted `#include` names match the files exactly, also in upper and lower case (checked). Never compiled with gcc or started. |
+| macOS on GitHub | Not verified | The workflow does not build it |
+| Windows | Not verified | The README lists it, but `build.sh` needs bash and our patch was only used with the POSIX file |
 
 ## Framework policy
 

@@ -1,6 +1,6 @@
 # Risk register
 
-**Status:** updated 2026-12-31, with the revised roadmap. Evidence for each finding is in `PORTING_AUDIT.md` at the
+**Status:** updated 2027-01-01, with the revised plans for 04, 05 and v0.1. Evidence for each finding is in `PORTING_AUDIT.md` at the
 section shown.
 
 Mitigations are proposals, not accepted decisions. Do not install or upgrade anything only because it is named
@@ -19,6 +19,9 @@ preview rendering stay off the critical path.
 | **Every reset clears the origin set with `G92`** | Simulated GRBL, 6 of 6 runs | Restore it after a stop, and say so when that is not possible. | 05 |
 | **The simulated GRBL is not hardware** | It never loses bytes and has no USB, motors or switches | Tests check the buffer limit themselves. Hardware test in stages, by the project owner. | 04, v0.1 |
 | **The simulator needs a patch and two outside repositories** | `phases/attachments/grbl-sim-fixes.patch` | Pinned commits. If they disappear, keep own copies. GRBL's answers for the parser tests are recorded, so those need neither. | 04 |
+| **A cancelled or late command could shift all later answers** | GRBL's answers have no number. Source and simulation. | The command keeps its place; nothing new is sent while one is overdue (R15). | 04 |
+| **Wrong power limits give full power.** With `$30` not greater than `$31`, GRBL uses full power for every `S`, also `S0` and at standstill. | Simulated GRBL and `spindle_control.c` | Refuse the job (R16). Check by hand before the hardware test. | 05, v0.1 |
+| **A reset changes the active coordinate system to `G54`** | Simulated GRBL | Select it again after a stop (R17). | 05 |
 | **No USB serial implementation works on macOS** | §4 | `System.IO.Ports` (R4), tried with a virtual terminal only. | 06 |
 | **`BinaryFormatter` was removed from .NET** | §3 | JSON for settings (R10). Project files are postponed. | 06 |
 | **`GrblCore` is coupled to the UI** | §3 | Write the protocol new, with `GrblCore` as the source of behavior. | 04, 05 |
@@ -30,6 +33,8 @@ preview rendering stay off the critical path.
 
 | Risk | Proposed mitigation |
 |---|---|
+| **Blocker for protocol tests on Linux: the simulated GRBL was never built or run there.** Its README names Linux as supported, but that is the only evidence besides the macOS build. This Mac has no Linux environment, and the workflow does not build it. | Build it in the workflow as step 1 of Phase 04. Until then, tests that need it count as not run on Linux. If it fails there: fix the patch, or keep these tests on macOS and say so. |
+| **The firmware of the target machine may not be recognized as GRBL 1.1,** because the manufacturer has its own versions. Then it can be connected but not moved. | Get the real greeting and `$I` before Phase 04. |
 | **Physical machine safety** | Hardware isolation and human-gated validation, as set out in `AGENTS.md`. |
 | **Upstream divergence** | Leave `LaserGRBL/` unchanged. Check it with the command in `PORTING_AUDIT.md` §1. |
 | **Unverified platforms** | The tests of Phase 03 passed on Linux and Windows on GitHub. The application has not been launched there. |

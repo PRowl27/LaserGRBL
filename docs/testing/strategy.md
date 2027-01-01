@@ -9,7 +9,10 @@ The controller for tests is **simulated GRBL**: GRBL's real 1.1h firmware built 
 What the simulated GRBL cannot show:
 
 - **Buffer overflow.** It never loses bytes, so tests must check themselves that at most 127 bytes are unanswered.
-- **Real serial timing, USB failures, motors, switches and the laser itself.**
+- **Real serial timing, USB failures, motors, switches and the laser itself.** A position that is kept in simulation only shows that GRBL
+  counts correctly, not that motors lose no steps.
+
+It has been verified on macOS Apple Silicon only. Tests that need it and cannot run are reported as skipped, never as passed.
 
 Failures are tested with a scripted controller that gives any answer at any time (Phase 04).
 
@@ -55,8 +58,8 @@ Record actual status rather than assuming portability:
 
 | Target      | Build               | Tests               | Launch     | Simulated GRBL | Hardware       |
 |-------------|---------------------|---------------------|------------|----------------|----------------|
-| macOS ARM64 | Passed (2026-12-31) | Passed (2026-12-31) | Confirmed by the project owner | Starts; port not connected to it yet | Not authorized |
-| Linux x64   | Passed, 03 (GitHub) | Passed, 03 (GitHub) | Not tested | Not tested | Not authorized |
+| macOS ARM64 | Passed (2026-12-31) | Passed (2026-12-31) | Confirmed by the project owner | Builds and runs (2027-01-01); port not connected to it yet | Not authorized |
+| Linux x64   | Passed, 03 (GitHub) | Passed, 03 (GitHub) | Not tested | **Blocker:** never built there | Not authorized |
 | Windows x64 | Passed, 03 (GitHub) | Passed, 03 (GitHub) | Not tested | Not tested | Not authorized |
 
 ## Verification by task type

@@ -5,9 +5,10 @@
 ## Handoff
 
 - **Next action:** Phase 04, `docs/planning/phases/04-controller-protocol.md`, when the project owner asks for it.
-- **To confirm:** the recommended decisions R4 to R13 in `ROADMAP.md`, each before the phase named there.
+- **To confirm:** the recommended decisions R12 to R17 in `ROADMAP.md`, each before the phase named there.
 - **Target machine:** Genmitsu Cubiko with the 5.5 W laser attachment; see `ROADMAP.md`.
-- **Needed before Phase 04:** the text that its controller prints for `$I` and `$$`.
+- **Needed before Phase 04:** the text that its controller prints at the start and for `$I` and `$$`, and whether the laser was fitted.
+- **Blocker for Linux in Phase 04:** the simulated GRBL was never built or run there; see `RISKS.md`.
 - **Migrated so far:** the G-code parser and file analysis. **New:** a viewer for G-code files.
 - No hardware has been connected, and no commands have been sent to a physical GRBL controller.
 
@@ -47,6 +48,20 @@ Checked 2026-12-31 on macOS 27.2, Apple Silicon. Commands are in `docs/developme
 ## Log
 
 Newest first. Each entry gives the objective, files changed, results and decisions.
+
+### 2027-01-01 — Plans for 04, 05 and v0.1 revised (documentation only)
+
+- **Objective:** define what the plans left open before protocol code is written. No application code was changed, and no application test was
+  run.
+- **04:** command lifecycle, compatibility states, line rules, inches, and the state of the simulator per platform.
+- **05:** power in percent with `$30` and `$31`; what pause, reset and stop keep; more tests with interrupted movements.
+- **06:** follows 04 and 05. **v0.1:** a table to check the power values of each file against the machine.
+- **Observed in the simulated GRBL, on macOS only:** `\r\n` gives two `ok`; a line of 80 characters gives `error:11`; `?` acts inside a line;
+  `$13=1` changes position, offset and feed but not settings and power; `$30` not greater than `$31` gives full power even for `S0`; a reset
+  goes back to `G54`; position kept and origin restored in 7 of 7 stops.
+- **Not established:** whether the simulator works on Linux.
+- **Proposed, not accepted:** R14 to R17. No accepted decision was changed.
+- **Accepted by the project owner** on the same day: R4 to R11, as recommended. For R10 the plan now says who writes the settings file.
 
 ### 2026-12-31 — Phase 03: Viewer (complete)
 
