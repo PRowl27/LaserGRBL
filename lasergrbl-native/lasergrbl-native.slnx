@@ -6,4 +6,5 @@
   <Project Path="src/Serial/Serial.csproj" />
   <Project Path="tests/Core.Tests/Core.Tests.csproj" />
   <Project Path="tests/Desktop.Tests/Desktop.Tests.csproj" />
+  <Project Path="tests/Protocol.Tests/Protocol.Tests.csproj" />
 </Solution>
