@@ -1,11 +1,9 @@
 # Phase 04 — Controller protocol
 
-**Status:** implemented and tested on macOS on 2027-01-01. Open: the simulated GRBL on Linux, and the text of the project owner's controller;
+**Status:** implemented and tested on macOS on 2027-01-01. Tested on Linux on GitHub. Open: the text of the project owner's controller;
 see *Result*. **Needs:** 02C. **Revised 2027-01-01:** command lifecycle, compatibility, line validation, inches and the
 simulator. The choices that go beyond the earlier plan are R14 and R15 in the [roadmap](../ROADMAP.md#decisions), accepted on
 2027-01-01.
-
-**Open before the end of this phase:** the simulated GRBL has never been built or run on Linux. See *Simulated GRBL* below.
 
 ## Objective
 
@@ -285,13 +283,10 @@ Source, commits, license and build are in `docs/development/building.md`, sectio
 | Platform | Build | Runs |
 |---|---|---|
 | macOS 27.2, Apple Silicon | Yes, last on 2027-01-01 | Yes: version, pause, stop, reset and the checks in this plan |
-| Linux | **Not tried** | **Not tried** |
+| Linux x64, on GitHub | Yes, 2027-01-01 | Yes: version, and the tests of this phase |
 | macOS on GitHub, Windows | Not tried | Not tried |
 
-**Blocker for Linux.** The simulator's README names Linux as supported, and the macOS build uses its Linux source file. This is a good
-sign, not a proof. Neither this Mac nor the current workflow can show it. Step 1 settles it. If it fails on Linux, the tests
-against the simulator are reported as skipped there, the blocker stays in `RISKS.md`, and Linux protocol support is not called
-verified. The work on macOS does not depend on it.
+On Linux this was an open blocker until the first run of the workflow with step 1, for commit `58b3a7d`.
 
 ## Steps
 
@@ -373,7 +368,7 @@ first be answered `ok` and the second `error:20`.
 
 ## Result
 
-Steps 1 to 8 are done, except that the workflow with the simulator has not run yet: that needs a push.
+Steps 1 to 8 are done, on macOS. In the workflow, the simulator was built and the tests passed on Linux. The macOS job has not finished yet.
 
 **Tests on macOS, 2027-01-01:** 182 in `Protocol.Tests` passed, 8 of them against the simulated GRBL. Those 8 passed 3 times. Ten deliberate
 mistakes in scratch copies of the code, such as a cancelled command that leaves the list, were each found by at least one test.
@@ -397,7 +392,7 @@ the `V` would be judged as `Unknown`, and movement would be refused. This errs o
 ## Acceptance criteria
 
 - [x] All tests pass; the ones against the simulated GRBL were really run on macOS.
-- [x] Linux: the simulator was built and its tests were run there, **or** the blocker is still listed and the tests are reported as skipped. **The blocker is still listed.**
+- [x] Linux: the simulator was built and its tests were run there, **or** the blocker is still listed and the tests are reported as skipped. **They were run.**
 - [x] `Protocol` refers to no UI, no serial library and no `Console`.
 - [ ] If the project owner supplied the output of their controller, it is a test fixture. **Not supplied yet.**
 

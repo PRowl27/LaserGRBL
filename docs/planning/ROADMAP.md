@@ -4,7 +4,7 @@
 maintainable fork, preserve upstream behavior and G-code compatibility, and avoid unnecessary divergence.
 
 **Revised 2026-12-31.** This version replaces the earlier phases 02C to 07. **Revised 2027-01-01:** details for 04, 05 and v0.1, and the
-proposals R14 to R17. No accepted decision was changed. On the same day the project owner accepted R4 to R11, R14 and R15.
+proposals R14 to R17. No accepted decision was changed. On the same day the project owner accepted R4 to R11 and R14 to R17, R17 in a changed form.
 
 ## How to use these plans
 
@@ -30,7 +30,7 @@ program; **source** means read in the code. Unmarked design statements are decis
 | 02B — G-code parsing | The original's parser, with regression tests | **Complete**: `phases/02b-gcode-parsing.md` |
 | [02C — Parser corrections](phases/02c-parser-corrections.md) | Known parsing errors fixed; tests run automatically | **Complete** |
 | [03 — Viewer](phases/03-viewer.md) | Opens a file and shows its toolpath, size and time | **Complete** |
-| [04 — Controller protocol](phases/04-controller-protocol.md) | Understands everything GRBL 1.1 says; talks to a simulated GRBL | **Works on macOS.** Open: simulator on Linux, text of the real controller |
+| [04 — Controller protocol](phases/04-controller-protocol.md) | Understands everything GRBL 1.1 says; talks to a simulated GRBL | **Works on macOS and Linux.** Open: text of the real controller |
 | [05 — Job control](phases/05-job-control.md) | Sends, pauses and stops a job in simulation | Pending |
 | [06 — Connection and operation](phases/06-connection-and-operation.md) | Serial port, jogging, origin, framing, saved settings | Pending |
 | [v0.1 — First release](phases/v0.1-release.md) | Packages, then a hardware test run by the project owner | Pending |
@@ -59,10 +59,10 @@ port.
 
 **Accepted** by the project owner: `net11.0`, ADR 0001 (incremental port), the phase order above, fixing the parsing
 errors before the viewer, a simulated GRBL instead of the original's emulator, automatic tests on GitHub, an open list
-of postponed features, R1 to R3 by starting Phase 03, and on 2027-01-01 R4 to R11, R14,
-R15 and building the simulated GRBL in the workflow on GitHub.
+of postponed features, R1 to R3 by starting Phase 03, and on 2027-01-01 R4 to R11, R14
+to R17 and building the simulated GRBL in the workflow on GitHub.
 
-**Recommended, still open:** R12, R13, R16 and R17. The plans are written on the basis of these. The project owner can confirm or change them
+**Recommended, still open:** R12 and R13. The plans are written on the basis of these. The project owner can confirm or change them
 before the phase in the last column starts. The table also keeps the accepted ones with their reasons.
 
 | # | Subject | Recommendation | Reason | Phase |
@@ -83,10 +83,10 @@ before the phase in the last column starts. The table also keeps the accepted on
 | R14 | Controllers that are not GRBL 1.1 | Three states: supported, unsupported, unknown. Only the first can move or run a job. **Versions above 1.1 are unsupported,** and the others get no status queries. | The earlier plan refused jobs and movement too, but did not say what a newer version or the console may do. The original accepts 1.1 and above. | 04 |
 | R15 | A command without an answer | It keeps its place. After its timeout no new line is sent until the answer, a reset or a new connection. | GRBL's answers have no number. Otherwise every later answer could belong to the wrong line. | 04 |
 | R16 | Power limits | Refuse a job if `$30` or `$31` is unknown, or `$30` is not greater than `$31`. Percentages take `$31` into account. | GRBL then gives full power, even for `S0` (run) | 05 |
-| R17 | Origin after a stop | Extends R6: also select the coordinate system of the start again. Restore nothing if the position is doubtful. | A reset goes back to `G54` (run) | 05 |
+| R17 | Origin after a stop | Extends R6: also select the coordinate system of the start again. **Always restore the origin, also if the position is doubtful, and then show a warning. Provisional: see open question 3.** | A reset goes back to `G54` (run). The project owner chose convenience over the recommendation, which was to restore nothing if the position is doubtful. | 05 |
 
 R5 to R9, R11 and R14 to R17 differ from the original on purpose. They are the changes to controller behavior that `AGENTS.md`
-requires approval for. R5 to R9, R11, R14 and R15 have it; R16 and R17 do not yet.
+requires approval for. They all have it.
 
 ## Target machine
 
@@ -115,7 +115,11 @@ hardware test. Reading it is an action on hardware, so only the project owner do
 it. It also settles `$13`, `$30`, `$31`, `$32`, the travel (`$130` to `$132`) and homing (`$22`). Was the laser fitted
 when it was read?
 
-**2.** R12, R13, R16 and R17: confirm or change, each before the phase named in the table. R16 and R17 come first.
+**2.** R12 and R13: confirm or change, each before the phase named in the table.
+
+**3. Revisit R17.** The origin is restored after a stop even if the position is doubtful, for example after a reset during a movement. If the motors
+lost steps, the next job burns in the wrong place. Decide again with the result of the hardware test in v0.1, step 3: if the position is
+wrong after a Reset during a movement, go back to restoring nothing in that case.
 
 The repository is public (stated by the project owner), so automatic tests on GitHub do not use paid minutes.
 
@@ -146,7 +150,7 @@ Firmware changes, cloud or mobile control, redesign without need, and any automa
 |---|---|
 | Every phase | Its acceptance criteria are met or reported as not met; the solution builds with 0 warnings; all tests pass; `LaserGRBL/` is unchanged; documents are updated |
 | 03 | The project owner has opened the application and confirmed what it shows |
-| 04, 05 | Tests pass against recorded answers and against the simulated GRBL on macOS. On Linux too, or the blocker in `RISKS.md` is still open and reported. |
+| 04, 05 | Tests pass against recorded answers and against the simulated GRBL on macOS. On Linux too, in the workflow. |
 | 06 | The whole operation works against the simulated GRBL. No real port has been opened. |
 | v0.1 | The project owner has approved and carried out the hardware procedure |
 

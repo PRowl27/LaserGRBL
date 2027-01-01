@@ -40,7 +40,7 @@ Last result: build succeeded for all eight projects with 0 warnings and 0 errors
 [simulated GRBL](#simulated-grbl) and are skipped if it was not built.
 
 `.github/workflows/tests.yml` runs the same build and tests on macOS, Linux and Windows after a push to `port-to-native` and for pull
-requests. There, warnings are errors. On macOS and Linux it also builds the simulated GRBL first; this step has not run yet.
+requests. There, warnings are errors. On macOS and Linux it also builds the simulated GRBL first.
 
 **Exit codes are reliable.** `dotnet build` returns 1 when a build fails. Piping it (for example into
 `tail`) returns the exit code of the last command in the pipe instead, so run `set -o pipefail` first or do
@@ -141,8 +141,8 @@ right for macOS too: it selects the simulator's POSIX source file. The library `
 | Platform | State | Evidence |
 |---|---|---|
 | macOS 27.2, Apple Silicon, Apple clang 21 | **Verified** | Built and run again on 2027-01-01 from the pinned commits |
-| Linux | **Not verified. Open blocker** for protocol tests there, see `docs/planning/RISKS.md` | The simulator's README lists Linux as supported. All quoted `#include` names match the files exactly, also in upper and lower case (checked). Never compiled with gcc or started. |
-| macOS on GitHub | Not verified | The workflow builds it since 2027-01-01, but has not run with this change yet |
+| Linux x64 (`ubuntu-latest` on GitHub) | **Verified** | Built, started and used by the tests on 2027-01-01, commit `58b3a7d` |
+| macOS on GitHub | Not verified | The workflow builds it since 2027-01-01. That job had not finished when this was written. |
 | Windows | Not verified | The README lists it, but `build.sh` needs bash and our patch was only used with the POSIX file |
 
 ## Framework policy

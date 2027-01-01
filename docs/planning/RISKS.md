@@ -22,6 +22,7 @@ preview rendering stay off the critical path.
 | **A cancelled or late command could shift all later answers** | GRBL's answers have no number. Source and simulation. | The command keeps its place; nothing new is sent while one is overdue (R15). | 04 |
 | **Wrong power limits give full power.** With `$30` not greater than `$31`, GRBL uses full power for every `S`, also `S0` and at standstill. | Simulated GRBL and `spindle_control.c` | Refuse the job (R16). Check by hand before the hardware test. | 05, v0.1 |
 | **A reset changes the active coordinate system to `G54`** | Simulated GRBL | Select it again after a stop (R17). | 05 |
+| **The origin is restored although the position may be wrong.** If the motors lost steps in a reset during a movement, the next job burns in the wrong place or hits a clamp. | Choice of the project owner (R17), provisional | Warning that stays until the origin is set or the machine is homed, and again before the next job. Revisit after the hardware test. | 05, 06, v0.1 |
 | **No USB serial implementation works on macOS** | §4 | `System.IO.Ports` (R4), tried with a virtual terminal only. | 06 |
 | **`BinaryFormatter` was removed from .NET** | §3 | JSON for settings (R10). Project files are postponed. | 06 |
 | **`GrblCore` is coupled to the UI** | §3 | Write the protocol new, with `GrblCore` as the source of behavior. | 04, 05 |
@@ -33,11 +34,11 @@ preview rendering stay off the critical path.
 
 | Risk | Proposed mitigation |
 |---|---|
-| **Blocker for protocol tests on Linux: the simulated GRBL was never built or run there.** Its README names Linux as supported, but that is the only evidence besides the macOS build. This Mac has no Linux environment. The workflow builds it since 2027-01-01, but has not run with this change yet. | Look at the first run. Until it passes, tests that need it count as not run on Linux. If it fails there: fix the patch, or keep these tests on macOS and say so. |
+| **The simulated GRBL could stop building on Linux or macOS,** because it is old code. | It was built on Linux for the first time on 2027-01-01, by the workflow for commit `58b3a7d`, and its tests ran there. The commits of its sources are fixed. |
 | **The firmware of the target machine may not be recognized as GRBL 1.1,** because the manufacturer has its own versions. Then it can be connected but not moved. | Get the real greeting and `$I` before the hardware test. The rules are in `GrblCompatibility`. |
 | **Physical machine safety** | Hardware isolation and human-gated validation, as set out in `AGENTS.md`. |
 | **Upstream divergence** | Leave `LaserGRBL/` unchanged. Check it with the command in `PORTING_AUDIT.md` §1. |
-| **Unverified platforms** | The tests of Phase 03 passed on Linux and Windows on GitHub. The application has not been launched there. |
+| **Unverified platforms** | The tests of Phase 04 passed on Linux and Windows on GitHub. The application has not been launched there. |
 | **macOS blocks the first start of packages without notarization** | Explain it in the user guide (R13). |
 | **Dependency and licensing** | Check that a package exists, who publishes it and its license before proposing it. Three packages named in earlier documents did not exist (§4). |
 | **Loss of user work** | Check Git status first, use focused branches, and get approval for destructive actions. |

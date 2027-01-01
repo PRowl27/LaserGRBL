@@ -1,16 +1,15 @@
 # Migration log
 
-**Status:** Phases 01, 02A, 02B, 02C and 03 complete. Phase 04 works on macOS and has two open points. All later phases are planned in `ROADMAP.md`.
+**Status:** Phases 01, 02A, 02B, 02C and 03 complete. Phase 04 works on macOS and Linux and has one open point. All later phases are planned in `ROADMAP.md`.
 
 ## Handoff
 
-- **Next action:** push, and look at the result of the simulator on Linux. Then Phase 05, `docs/planning/phases/05-job-control.md`, when the project
+- **Next action:** Phase 05, `docs/planning/phases/05-job-control.md`, when the project
   owner asks for it.
-- **To confirm:** the recommended decisions R12, R13, R16 and R17 in `ROADMAP.md`, each before the phase named there.
+- **To confirm:** the recommended decisions R12 and R13 in `ROADMAP.md`, each before the phase named there.
 - **Target machine:** Genmitsu Cubiko with the 5.5 W laser attachment; see `ROADMAP.md`.
 - **Needed to finish Phase 04:** the text that its controller prints at the start and for `$I` and `$$`, and whether the laser was fitted. The project
   owner does not have the machine available at the moment (2027-01-01).
-- **Blocker for Linux:** the simulated GRBL was never built or run there; see `RISKS.md`.
 - **Migrated so far:** the G-code parser and file analysis. **New:** a viewer for G-code files, and the GRBL connection without a user interface.
 - No hardware has been connected, and no commands have been sent to a physical GRBL controller.
 
@@ -43,7 +42,7 @@ Checked 2026-12-31 and 2027-01-01 on macOS 27.2, Apple Silicon. Commands are in 
 | Desktop application launch | **Confirmed** by the project owner on macOS. Not launched on Linux or Windows. |
 | Original's emulator | Not run. It depends on Windows APIs. It will not be ported. |
 | Simulated GRBL 1.1h | Builds and runs with `lasergrbl-native/tests/SimulatedGrbl/build.sh` on macOS |
-| Automatic tests on GitHub, commit `6b15cb2` (end of Phase 03) | **Passed** on macOS, Linux and Windows. GitHub sometimes has no free Mac and cancels that job after 15 minutes, as for `8b878c4`; the whole run is then marked as failed. |
+| Automatic tests on GitHub, commit `58b3a7d` (Phase 04) | **Passed** on Linux, with the simulated GRBL, and on Windows, without it. The macOS job was still waiting for a free Mac when this was written. It last passed for `6b15cb2` (Phase 03). GitHub cancels it after 15 minutes of waiting, and the whole run is then marked as failed. |
 | Linux and Windows | Tests passed on GitHub. The application was not launched. |
 | Hardware | Not connected |
 
@@ -51,16 +50,16 @@ Checked 2026-12-31 and 2027-01-01 on macOS 27.2, Apple Silicon. Commands are in 
 
 Newest first. Each entry gives the objective, files changed, results and decisions.
 
-### 2027-01-01 — Phase 04: Controller protocol (works on macOS, two open points)
+### 2027-01-01 — Phase 04: Controller protocol (one open point)
 
 - **Objective:** understand everything that GRBL 1.1 says, keep its state, and send single commands safely.
 - **Added:** in `lasergrbl-native/src/Protocol/` the answers and their parser, the state, settings, compatibility, line rules and `GrblConnection`; unchanged
   copies of two more tables in `CSV/`; the test project `lasergrbl-native/tests/Protocol.Tests/`.
-- **Changed:** `.github/workflows/tests.yml` builds the simulated GRBL on Linux and macOS. It has not run with this change yet.
+- **Changed:** `.github/workflows/tests.yml` builds the simulated GRBL on Linux and macOS. On Linux this worked at the first try.
 - **Dependencies added:** none.
 - **Results:** 182 new tests passed on macOS, 8 of them against the simulated GRBL. Details and differences from the plan are in
   `docs/planning/phases/04-controller-protocol.md`, section *Result*.
-- **Open:** the simulator on Linux; the text of the real controller. No hardware was connected and no real port was opened.
+- **Open:** the text of the real controller. No hardware was connected and no real port was opened.
 
 ### 2027-01-01 — Plans for 04, 05 and v0.1 revised (documentation only)
 
@@ -73,8 +72,9 @@ Newest first. Each entry gives the objective, files changed, results and decisio
   `$13=1` changes position, offset and feed but not settings and power; `$30` not greater than `$31` gives full power even for `S0`; a reset
   goes back to `G54`; position kept and origin restored in 7 of 7 stops.
 - **Not established:** whether the simulator works on Linux.
-- **Proposed, not accepted:** R16 and R17. No accepted decision was changed.
-- **Accepted by the project owner** on the same day: R4 to R11, R14 and R15, as recommended, and building the simulated GRBL in the
+- No earlier accepted decision was changed.
+- **Accepted by the project owner** on the same day: R4 to R11 and R14 to R16, as recommended; R17 changed to "always restore
+  the origin", to be revisited after the hardware test, and building the simulated GRBL in the
   workflow on Linux and macOS. For R10 the plan now says who writes the settings file.
 
 ### 2026-12-31 — Phase 03: Viewer (complete)

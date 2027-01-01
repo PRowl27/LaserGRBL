@@ -12,7 +12,7 @@ What the simulated GRBL cannot show:
 - **Real serial timing, USB failures, motors, switches and the laser itself.** A position that is kept in simulation only shows that GRBL
   counts correctly, not that motors lose no steps.
 
-It has been verified on macOS Apple Silicon only. Tests that need it and cannot run are reported as skipped, never as passed.
+It has been verified on macOS Apple Silicon and on Linux x64 (GitHub). Tests that need it and cannot run are reported as skipped, never as passed.
 
 Failures are tested with a scripted controller that gives any answer at any time (Phase 04).
 
@@ -67,8 +67,8 @@ Record actual status rather than assuming portability:
 | Target      | Build               | Tests               | Launch     | Simulated GRBL | Hardware       |
 |-------------|---------------------|---------------------|------------|----------------|----------------|
 | macOS ARM64 | Passed (2027-01-01) | Passed (2027-01-01) | Confirmed by the project owner | Port tested against it, 04 (2027-01-01) | Not authorized |
-| Linux x64   | Passed, 03 (GitHub) | Passed, 03 (GitHub) | Not tested | **Blocker:** never built there | Not authorized |
-| Windows x64 | Passed, 03 (GitHub) | Passed, 03 (GitHub) | Not tested | Not tested | Not authorized |
+| Linux x64   | Passed, 04 (GitHub) | Passed, 04 (GitHub) | Not tested | Port tested against it, 04 (GitHub, 2027-01-01) | Not authorized |
+| Windows x64 | Passed, 04 (GitHub) | Passed, 04 (GitHub) | Not tested | Not tested: these tests are skipped | Not authorized |
 
 ## Verification by task type
 

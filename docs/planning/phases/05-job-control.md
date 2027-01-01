@@ -15,7 +15,7 @@ start check.
 
 ## Decisions
 
-R5 to R9 (accepted on 2027-01-01), R16 and R17 (still proposed) of the [roadmap](../ROADMAP.md#decisions), with the evidence there. In addition:
+R5 to R9, R16 and R17 (accepted on 2027-01-01; R17 provisionally, in a changed form) of the [roadmap](../ROADMAP.md#decisions), with the evidence there. In addition:
 
 - **One class owns the job.** The user interface can only ask it to start, pause, resume, stop or reset.
 - **Every failure ends in the same way:** nothing more is sent, the laser is off, and the message says which line failed and
@@ -73,6 +73,7 @@ through the state machine below.
 | A feed rate is greater than `$110` or `$111` | GRBL limits it |
 | No line switches the laser on | |
 | An override is not 100% | |
+| `PositionDoubtful` (see *Stop sequence*) | "The position may be wrong since the last stop. Check the origin." |
 
 The start dialog always shows the lowest (above 0) and highest power of the file as `S` and in percent, with `$30` and `$31`.
 
@@ -154,13 +155,21 @@ Measured in simulation: no alarm and no lost position in 9 of 9 runs, laser off 
 4. Wait up to 5 s for the greeting. Without it: `Failed`, "The controller did not confirm the stop. Switch off the laser at the
    machine."
 5. Compare the machine position with the one of step 3. If `Hold:0` was seen and they differ by more than `PositionTolerance` (04):
-   the position is lost, go to step 7.
-6. Every reset clears the `G92` offset **and goes back to `G54`.** If the machine is `Idle` and no `ALARM:3` came: send the coordinate
+   the position is doubtful. It is also doubtful without `Hold:0`, and after an alarm.
+6. Every reset clears the `G92` offset **and goes back to `G54`.** As soon as the machine is `Idle`, **also if the position is doubtful (R17):** send the coordinate
    system from the start if it was not `G54`. If the work offset then still differs from the one at the start of the job by more than
    `PositionTolerance`: send `G21`, then `G92 X… Y… Z…` with *machine position − offset at the start*, both in mm, 3 decimals. Check the next
    `WCO`. Use the machine position reported **after** the reset.
-7. If the machine is in `Alarm`, the position changed, or step 6 failed: "The position may be wrong. Set the origin again." Send no `G92`
-   and no `$X` in this case. A wrong origin that looks right is worse than none.
+7. **In `Alarm`, GRBL refuses `G92`.** Never send `$X` or `$H` by itself: that stays the decision of the user. Keep the origin of the start, say "The
+   origin will be restored after unlocking or homing", and do step 6 when the machine is `Idle` again.
+8. **If the position is doubtful, say so:** "The origin was restored, but the position may be wrong. Check it before the next job, or set the origin
+   again." `PositionDoubtful` stays true until the user sets the origin or homes the machine, or connects again. It is never hidden.
+9. **Nothing can be restored** without a greeting, without a reported position, if the offset at the start was not known, or if step 6 failed. Then:
+   "The origin could not be restored. Set the origin again."
+
+**Provisional:** the recommendation was to restore nothing if the position is doubtful, because a wrong origin looks right. The project owner
+chose to restore it always, and wants to revisit this. See open question 3 in the [roadmap](../ROADMAP.md#open-questions-for-the-project-owner). Keep the
+choice in one place in the code, so that it is easy to change.
 
 **What a reset keeps** (run on 2027-01-01):
 
@@ -176,7 +185,7 @@ With these steps the offset came back exactly in 7 of 7 runs: stopped in `G0`, `
 the hardware test can show whether motors lose steps.
 
 A second Stop during steps 1 and 2 goes to step 3 at once. **Reset** is a separate request: step 3 immediately, from every
-phase, also without a job. Steps 4 to 7 follow it too. Without a job, "at the start" means the last values before the reset.
+phase, also without a job. Steps 4 to 9 follow it too. Without a job, "at the start" means the last values before the reset.
 
 ## Messages after a failure
 
@@ -206,9 +215,10 @@ the original in `MIGRATION.md`.
 - Origin: machine at X30, offset 10 at the start, reset clears it → `G92X20.000Y…Z…` is sent. The same in inches: reported
   `MPos:1.1811`, offset `0.3937` → `G92X20.000…`, never `G92X0.787…`.
 - Origin with `G55` at the start: `G55` is sent first, and `G92` only if the offset still differs.
-- **No `G92` is sent** after `ALARM:3`, after a changed machine position, without `Hold:0` and with an alarm, without a greeting, and if the
-  offset is unchanged.
-- The next `WCO` is not the expected one, or `G92` is answered with an error: `Stopped`, with "Set the origin again".
+- **Doubtful position:** after a changed machine position or without `Hold:0`, the origin is restored and `PositionDoubtful` is true. After `ALARM:3`
+  nothing is sent until the user unlocks or homes; then the origin is restored. Setting the origin or homing ends the warning; unlocking does not.
+- **No `G92` is sent** while in `Alarm`, without a greeting, without a position, and if the offset is unchanged. `$X` and `$H` are never sent by itself.
+- The next `WCO` is not the expected one, or `G92` is answered with an error: `Stopped`, with "The origin could not be restored".
 - The first status after the reset has no `WCO`: wait for one, up to 15 statuses. Never compare with the value from before the reset.
 - Power: every cell of the tables in *Power in percent*; `$30=100` with `$31=100` and `$31=200` blocks; `$31` unknown blocks.
 - A file with `G10 L2 P1 X0` or `G28.1`: nothing follows before its answer.
@@ -231,7 +241,7 @@ the original in `MIGRATION.md`.
 | The same four with `$13=1` | The same |
 | The file changes the offset itself (`G92`, `G55`, `G10 L2 P1`) before Stop | The offset **of the start** is active again. `G10` has changed the stored value for good; the message says so. |
 | After Stop: go to the origin, then run the same job again | It ends at the same machine position as the first time |
-| Reset without a pause, during `G1` and during a jog | `Alarm`, `Failed` or no job; no `G92`, no `$X`; the message about the origin; stored offsets unchanged |
+| Reset without a pause, during `G1` and during a jog | `Alarm`, `Failed` or no job; no `G92` and no `$X` by itself. After `$X` by the user: origin restored, `PositionDoubtful`, stored offsets unchanged |
 | Reset while `Idle`, with a `G92` origin, without a job | Origin restored in the same way |
 | Stop three times in a row, each after a new start | The origin does not drift: the difference after the third is not greater than after the first |
 | `G1 X10 F600` / `G41` / `G1 X20`, sent past the start check | `Failed`, line 2, error 20 |
@@ -243,8 +253,8 @@ the original in `MIGRATION.md`.
 
 - [ ] All tests pass; the ones with the simulator were really run on macOS, 3 times in a row.
 - [ ] No code path sends a line without the start checks, except single commands that the user gives.
-- [x] The project owner has confirmed R5 to R9.
-- [ ] The project owner has confirmed R16 and R17.
+- [x] The project owner has confirmed R5 to R9 and R16.
+- [x] The project owner has decided R17: restore always, provisionally.
 - [ ] Position and origin: every row above passes, or the report names it.
 - [ ] The report says that nothing was tested on hardware.
 

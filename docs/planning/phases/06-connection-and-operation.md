@@ -85,6 +85,7 @@ Every action except Stop jogging, Pause, Stop and Reset also needs: `Ready`, `Su
   enabled while connected.** Shortcut for Stop: Escape. No shortcut starts a job.
 - **Start dialog:** file, size, time, warnings, and the text "Check that the laser area is clear and that you are wearing goggles".
   Start is not the preselected button. This replaces the original's 5-second countdown.
+- **Position may be wrong** (`PositionDoubtful`, 05): a warning next to the position, visible until the origin is set or the machine is homed.
 - **Move:** arrow buttons with diagonals, step, speed, origin, frame, home.
 - **View:** a cross at the work position; the carried-out part of the path in another color, updated at most 5 times per second
   through `ToolpathPiece.Command`. Draw both on top of the finished bitmap, not into it.
