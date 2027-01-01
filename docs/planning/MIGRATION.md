@@ -1,39 +1,41 @@
 # Migration log
 
-**Status:** Phases 01, 02A, 02B, 02C and 03 complete. All later phases are planned in `ROADMAP.md`.
+**Status:** Phases 01, 02A, 02B, 02C and 03 complete. Phase 04 works on macOS and has two open points. All later phases are planned in `ROADMAP.md`.
 
 ## Handoff
 
-- **Next action:** Phase 04, `docs/planning/phases/04-controller-protocol.md`, when the project owner asks for it.
+- **Next action:** push, and look at the result of the simulator on Linux. Then Phase 05, `docs/planning/phases/05-job-control.md`, when the project
+  owner asks for it.
 - **To confirm:** the recommended decisions R12, R13, R16 and R17 in `ROADMAP.md`, each before the phase named there.
 - **Target machine:** Genmitsu Cubiko with the 5.5 W laser attachment; see `ROADMAP.md`.
-- **Needed before Phase 04:** the text that its controller prints at the start and for `$I` and `$$`, and whether the laser was fitted.
-- **Blocker for Linux in Phase 04:** the simulated GRBL was never built or run there; see `RISKS.md`.
-- **Migrated so far:** the G-code parser and file analysis. **New:** a viewer for G-code files.
+- **Needed to finish Phase 04:** the text that its controller prints at the start and for `$I` and `$$`, and whether the laser was fitted. The project
+  owner does not have the machine available at the moment (2027-01-01).
+- **Blocker for Linux:** the simulated GRBL was never built or run there; see `RISKS.md`.
+- **Migrated so far:** the G-code parser and file analysis. **New:** a viewer for G-code files, and the GRBL connection without a user interface.
 - No hardware has been connected, and no commands have been sent to a physical GRBL controller.
 
 ### Left out of the migrated files
 
 | Upstream code | Needed by |
 |---|---|
-| `GrblCommand`: `SetResult`, `Status`, `GetResult`, `GetToolTip`, `SetSending` | 04, replaced by new types |
-| `GrblMessage` and the error, alarm and setting descriptions (`CSVD`) | 04 |
-| `GrblConfST`, which supplies the maximum rate. It limits the rate to 1–2,000,000 mm/min. Its fallback for unusual values reads numbers in the system language (`Core/GrblCore.cs:3864`). | 04 |
+| `GrblCommand`: `SetResult`, `Status`, `GetResult`, `GetToolTip`, `SetSending` | Replaced in 04 by `CommandResult` |
+| `GrblMessage` and the descriptions (`CSVD`) | Replaced in 04 by `GrblResponse` and `GrblTexts` |
+| `GrblConfST`, which supplies the maximum rate. It limits the rate to 1–2,000,000 mm/min. Its fallback for unusual values reads numbers in the system language (`Core/GrblCore.cs:3864`). | 04 reads the rate (`GrblSettings`); using it for the time estimate is open |
 | `GrblFile`: loading thread, events, `InUse`, drawing, and the constructor that takes a range | Replaced in 03 by `Toolpath` and `Desktop` |
-| `GrblCommand`: colors, icons and log text | 04 |
+| `GrblCommand`: colors, icons and log text | 06 |
 | The link to the 3D preview; `GetCurrentAlpha`; `RulerStepCalculator` | Not needed: replaced in 03 |
 | `GrblFile`: saving, raster and SVG conversion | 07, 08 |
 | `GrblFile`: test patterns | Not planned |
 
 ## Verification summary
 
-Checked 2026-12-31 on macOS 27.2, Apple Silicon. Commands are in `docs/development/building.md`.
+Checked 2026-12-31 and 2027-01-01 on macOS 27.2, Apple Silicon. Commands are in `docs/development/building.md`.
 
 | Check | Result |
 |---|---|
 | Upstream source | `LaserGRBL/`, `LaserGRBL.Tests/` and `LaserGRBL.sln` are identical to `upstream/master` (`1f9337b`) |
-| Solution build | **Passed**: seven projects, 0 warnings, 0 errors |
-| Tests | **455 passed**, 0 failed, 0 skipped |
+| Solution build | **Passed**: eight projects, 0 warnings, 0 errors |
+| Tests | **637 passed**, 0 failed, 0 skipped (2027-01-01). 8 of them use the simulated GRBL. |
 | Port compared with the original | **Same results** in three languages, on lines that GRBL accepts and without a known defect |
 | Port compared with GRBL 1.1h | **Same first error** on 245 recorded programs |
 | Upstream build, as published | **Failed**: MSB3644, no .NET Framework 4.0 reference assemblies |
@@ -48,6 +50,17 @@ Checked 2026-12-31 on macOS 27.2, Apple Silicon. Commands are in `docs/developme
 ## Log
 
 Newest first. Each entry gives the objective, files changed, results and decisions.
+
+### 2027-01-01 — Phase 04: Controller protocol (works on macOS, two open points)
+
+- **Objective:** understand everything that GRBL 1.1 says, keep its state, and send single commands safely.
+- **Added:** in `lasergrbl-native/src/Protocol/` the answers and their parser, the state, settings, compatibility, line rules and `GrblConnection`; unchanged
+  copies of two more tables in `CSV/`; the test project `lasergrbl-native/tests/Protocol.Tests/`.
+- **Changed:** `.github/workflows/tests.yml` builds the simulated GRBL on Linux and macOS. It has not run with this change yet.
+- **Dependencies added:** none.
+- **Results:** 182 new tests passed on macOS, 8 of them against the simulated GRBL. Details and differences from the plan are in
+  `docs/planning/phases/04-controller-protocol.md`, section *Result*.
+- **Open:** the simulator on Linux; the text of the real controller. No hardware was connected and no real port was opened.
 
 ### 2027-01-01 — Plans for 04, 05 and v0.1 revised (documentation only)
 

@@ -1,13 +1,13 @@
 # Architecture overview
 
-**Status:** updated 2026-12-31 with the revised roadmap. Evidence is in `docs/planning/PORTING_AUDIT.md`.
+**Status:** updated 2027-01-01 with Phase 04. Evidence is in `docs/planning/PORTING_AUDIT.md`.
 
 ## Current architecture
 
 The original application is a single WinForms project on .NET Framework 4.0. The native port is a separate
 solution, `lasergrbl-native/lasergrbl-native.slnx`. Its `Core` project contains the G-code parser and file analysis,
-migrated from the original in Phase 02B. Since Phase 02C it reads G-code as GRBL 1.1h does. `Desktop` is a viewer for G-code files (Phase 03), and `Protocol`
-has GRBL's error texts. `Serial` and `Imaging` are still empty.
+migrated from the original in Phase 02B. Since Phase 02C it reads G-code as GRBL 1.1h does. `Desktop` is a viewer for G-code files (Phase 03). `Protocol`
+connects to a GRBL controller over any stream (Phase 04); nothing uses it yet. `Serial` and `Imaging` are still empty.
 
 The original:
 
@@ -52,6 +52,19 @@ opens dialogs directly. The G-code parser, by contrast, is mostly free of UI cod
 
 Type and member names, and the layout of the files, match the original so that upstream changes stay easy to compare.
 Values that the original reads from application settings are parameters here.
+
+### New code in `lasergrbl-native/src/Protocol/`
+
+| Type | Purpose |
+|---|---|
+| `GrblResponseParser`, `GrblResponse` | One line from GRBL, as a type |
+| `ControllerState`, `GrblSettings` | What is known about the controller, always in mm |
+| `GrblCompatibility` | Whether a controller may move and run jobs |
+| `GrblLine` | The rules for a line that is sent |
+| `GrblConnection` | Connecting, sending, matching the answers, status queries |
+| `GrblTexts` | The meaning of error, alarm and setting numbers |
+
+None of it is from the original, except the tables in `CSV/`. In the original, `GrblCore` does all of this together with the user interface.
 
 ## Upstream tracking
 

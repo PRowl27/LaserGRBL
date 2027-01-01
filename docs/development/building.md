@@ -1,6 +1,6 @@
 # Build and development environment
 
-**Status:** verified 2026-12-31 on macOS 27.2 (26B123), Apple Silicon, .NET SDK 11.0.101. Every command
+**Status:** verified 2026-12-31 and 2027-01-01 on macOS 27.2 (26B123), Apple Silicon, .NET SDK 11.0.101. Every command
 below was run on that machine. The tests also passed on Linux and Windows,
 on GitHub.
 
@@ -36,10 +36,11 @@ dotnet run --project lasergrbl-native/src/Desktop -- sample_gcode/sailfish_point
 dotnet --info
 ```
 
-Last result: build succeeded for all seven projects with 0 warnings and 0 errors; 455 tests passed, 0 failed (2026-12-31).
+Last result: build succeeded for all eight projects with 0 warnings and 0 errors; 637 tests passed, 0 failed (2027-01-01). Eight of them need the
+[simulated GRBL](#simulated-grbl) and are skipped if it was not built.
 
 `.github/workflows/tests.yml` runs the same build and tests on macOS, Linux and Windows after a push to `port-to-native` and for pull
-requests. There, warnings are errors.
+requests. There, warnings are errors. On macOS and Linux it also builds the simulated GRBL first; this step has not run yet.
 
 **Exit codes are reliable.** `dotnet build` returns 1 when a build fails. Piping it (for example into
 `tail`) returns the exit code of the last command in the pipe instead, so run `set -o pipefail` first or do
@@ -102,7 +103,8 @@ are missing. When calling it from other code under Mono:
 ## Simulated GRBL
 
 GRBL's own 1.1h firmware can run as a normal program, `grbl_sim.exe`. It connects to nothing. Building it needs Git, make, a C compiler and a
-network connection. The tests do not need it, because its answers are recorded.
+network connection. `Core.Tests` does not need it, because its answers are recorded. Eight tests in `Protocol.Tests` talk to it, and are skipped
+without it.
 
 ```bash
 # Build it into lasergrbl-native/tests/SimulatedGrbl/bin/, which Git ignores
@@ -140,7 +142,7 @@ right for macOS too: it selects the simulator's POSIX source file. The library `
 |---|---|---|
 | macOS 27.2, Apple Silicon, Apple clang 21 | **Verified** | Built and run again on 2027-01-01 from the pinned commits |
 | Linux | **Not verified. Open blocker** for protocol tests there, see `docs/planning/RISKS.md` | The simulator's README lists Linux as supported. All quoted `#include` names match the files exactly, also in upper and lower case (checked). Never compiled with gcc or started. |
-| macOS on GitHub | Not verified | The workflow does not build it |
+| macOS on GitHub | Not verified | The workflow builds it since 2027-01-01, but has not run with this change yet |
 | Windows | Not verified | The README lists it, but `build.sh` needs bash and our patch was only used with the POSIX file |
 
 ## Framework policy

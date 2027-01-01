@@ -30,7 +30,7 @@ program; **source** means read in the code. Unmarked design statements are decis
 | 02B — G-code parsing | The original's parser, with regression tests | **Complete**: `phases/02b-gcode-parsing.md` |
 | [02C — Parser corrections](phases/02c-parser-corrections.md) | Known parsing errors fixed; tests run automatically | **Complete** |
 | [03 — Viewer](phases/03-viewer.md) | Opens a file and shows its toolpath, size and time | **Complete** |
-| [04 — Controller protocol](phases/04-controller-protocol.md) | Understands everything GRBL 1.1 says; talks to a simulated GRBL | Pending |
+| [04 — Controller protocol](phases/04-controller-protocol.md) | Understands everything GRBL 1.1 says; talks to a simulated GRBL | **Works on macOS.** Open: simulator on Linux, text of the real controller |
 | [05 — Job control](phases/05-job-control.md) | Sends, pauses and stops a job in simulation | Pending |
 | [06 — Connection and operation](phases/06-connection-and-operation.md) | Serial port, jogging, origin, framing, saved settings | Pending |
 | [v0.1 — First release](phases/v0.1-release.md) | Packages, then a hardware test run by the project owner | Pending |
@@ -95,7 +95,7 @@ the following was verified on the machine.
 
 | Subject | Reported by the manufacturer | Meaning for the plans |
 |---|---|---|
-| Firmware | GRBL 1.1h, 32 bit, with the manufacturer's own versions (latest V45.2) | `$I` and the greeting may differ from standard GRBL. Get the real text before Phase 04. |
+| Firmware | GRBL 1.1h, 32 bit, with the manufacturer's own versions (latest V45.2) | `$I` and the greeting may differ from standard GRBL. Get the real text before the hardware test. |
 | Connection | USB with a CH340 chip, 115200 baud | The default baud rate fits |
 | Highest speed | 2000 mm/min | The sample file runs at exactly this speed |
 | Spindle | 10,000 rpm | **`$30` may be 10000 and not 1000.** Then `S500` is 5% power, not 50%. Read `$30` and `$31` before running the sample; the calculation is in the v0.1 plan. |
@@ -110,7 +110,8 @@ search summaries of the manuals of the 5.5 W laser kits for other Genmitsu machi
 
 ## Open questions for the project owner
 
-**1.** The text that the controller prints for `$I` and `$$`, before Phase 04. Reading it is an action on hardware, so only the project owner does
+**1.** The greeting of the controller and its text for `$I` and `$$`. Phase 04 was built without it; it is needed to finish it, and before the
+hardware test. Reading it is an action on hardware, so only the project owner does
 it. It also settles `$13`, `$30`, `$31`, `$32`, the travel (`$130` to `$132`) and homing (`$22`). Was the laser fitted
 when it was read?
 

@@ -33,8 +33,8 @@ preview rendering stay off the critical path.
 
 | Risk | Proposed mitigation |
 |---|---|
-| **Blocker for protocol tests on Linux: the simulated GRBL was never built or run there.** Its README names Linux as supported, but that is the only evidence besides the macOS build. This Mac has no Linux environment, and the workflow does not build it. | Build it in the workflow as step 1 of Phase 04. Until then, tests that need it count as not run on Linux. If it fails there: fix the patch, or keep these tests on macOS and say so. |
-| **The firmware of the target machine may not be recognized as GRBL 1.1,** because the manufacturer has its own versions. Then it can be connected but not moved. | Get the real greeting and `$I` before Phase 04. |
+| **Blocker for protocol tests on Linux: the simulated GRBL was never built or run there.** Its README names Linux as supported, but that is the only evidence besides the macOS build. This Mac has no Linux environment. The workflow builds it since 2027-01-01, but has not run with this change yet. | Look at the first run. Until it passes, tests that need it count as not run on Linux. If it fails there: fix the patch, or keep these tests on macOS and say so. |
+| **The firmware of the target machine may not be recognized as GRBL 1.1,** because the manufacturer has its own versions. Then it can be connected but not moved. | Get the real greeting and `$I` before the hardware test. The rules are in `GrblCompatibility`. |
 | **Physical machine safety** | Hardware isolation and human-gated validation, as set out in `AGENTS.md`. |
 | **Upstream divergence** | Leave `LaserGRBL/` unchanged. Check it with the command in `PORTING_AUDIT.md` §1. |
 | **Unverified platforms** | The tests of Phase 03 passed on Linux and Windows on GitHub. The application has not been launched there. |

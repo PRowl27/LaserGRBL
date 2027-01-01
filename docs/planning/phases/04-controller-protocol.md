@@ -1,6 +1,7 @@
 # Phase 04 — Controller protocol
 
-**Status:** pending. **Needs:** 02C. **Revised 2027-01-01:** command lifecycle, compatibility, line validation, inches and the
+**Status:** implemented and tested on macOS on 2027-01-01. Open: the simulated GRBL on Linux, and the text of the project owner's controller;
+see *Result*. **Needs:** 02C. **Revised 2027-01-01:** command lifecycle, compatibility, line validation, inches and the
 simulator. The choices that go beyond the earlier plan are R14 and R15 in the [roadmap](../ROADMAP.md#decisions), accepted on
 2027-01-01.
 
@@ -370,12 +371,35 @@ first be answered `ok` and the second `error:20`.
 - `G10 L2 P1 X0` and `$30=1000`: nothing follows before the answer.
 - `TryBeginJob` with a cancelled but unanswered command: `null`.
 
+## Result
+
+Steps 1 to 8 are done, except that the workflow with the simulator has not run yet: that needs a push.
+
+**Tests on macOS, 2027-01-01:** 182 in `Protocol.Tests` passed, 8 of them against the simulated GRBL. Those 8 passed 3 times. Ten deliberate
+mistakes in scratch copies of the code, such as a cancelled command that leaves the list, were each found by at least one test.
+
+What the plan left open or that was done differently:
+
+| Subject | Now |
+|---|---|
+| `ControllerState` | Also has `Failure`, `CompatibilityReason`, `Offsets` (the answer to `$#`) and `ParserWords` (the answer to `$G`) |
+| Events | One after another, in the order in which things happened. So an event can be raised by another thread than the one that caused it. |
+| A line between our own reset and the greeting | Refused with `NotSent`, `ControllerRestarted`: GRBL would lose it |
+| `NotResponding` | New and waiting lines end with `NotSent`, `NotAllowed`, so that nothing starts by surprise later. It is not judged after `ALARM:1` and `ALARM:2`, because GRBL then answers nothing until a reset (source). |
+| `$C` | Nothing follows before its answer, because it can restart GRBL |
+| A restart that we did not cause | The settings count as unknown until they are read again |
+| Waiting for silence while connecting | At most 5 s, so that a controller that never stops talking can still be shown |
+| `JobLease` | Only reserves the connection. `TrySend` comes with 05, as planned there. |
+
+**Not known without the real controller:** its greeting, whether its `[VER:…]` is a plain number, and whether it adds lines or fields. `[VER:45.2…]` without
+the `V` would be judged as `Unknown`, and movement would be refused. This errs on the safe side and is corrected with a recording.
+
 ## Acceptance criteria
 
-- [ ] All tests pass; the ones against the simulated GRBL were really run on macOS.
-- [ ] Linux: the simulator was built and its tests were run there, **or** the blocker is still listed and the tests are reported as skipped.
-- [ ] `Protocol` refers to no UI, no serial library and no `Console`.
-- [ ] If the project owner supplied the output of their controller, it is a test fixture.
+- [x] All tests pass; the ones against the simulated GRBL were really run on macOS.
+- [x] Linux: the simulator was built and its tests were run there, **or** the blocker is still listed and the tests are reported as skipped. **The blocker is still listed.**
+- [x] `Protocol` refers to no UI, no serial library and no `Console`.
+- [ ] If the project owner supplied the output of their controller, it is a test fixture. **Not supplied yet.**
 
 ## Traps
 
@@ -384,5 +408,7 @@ first be answered `ok` and the second `error:20`.
 - `ALARM` state survives a reset. `$X` or homing ends it.
 - `$$`, `$I`, `$G` and `$#` give `error:8` while moving.
 - GRBL reports `Idle` during a pause made with `G4`.
+- The simulator takes its time: with `-t 20`, 30 mm at 500 mm/min took more than 1 s, and 500 moves of a few mm took minutes. Keep movements
+  in tests short.
 - The simulator needs its folder to be writable and leaves files there. Delete the folder afterwards, and stop the process
   by its own handle.
