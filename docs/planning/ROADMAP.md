@@ -4,7 +4,7 @@
 maintainable fork, preserve upstream behavior and G-code compatibility, and avoid unnecessary divergence.
 
 **Revised 2026-12-31.** This version replaces the earlier phases 02C to 07. **Revised 2027-01-01:** details for 04, 05 and v0.1, and the
-proposals R14 to R17. No accepted decision was changed. On the same day the project owner accepted R4 to R11.
+proposals R14 to R17. No accepted decision was changed. On the same day the project owner accepted R4 to R11, R14 and R15.
 
 ## How to use these plans
 
@@ -59,10 +59,11 @@ port.
 
 **Accepted** by the project owner: `net11.0`, ADR 0001 (incremental port), the phase order above, fixing the parsing
 errors before the viewer, a simulated GRBL instead of the original's emulator, automatic tests on GitHub, an open list
-of postponed features, R1 to R3 by starting Phase 03, and R4 to R11 on 2027-01-01.
+of postponed features, R1 to R3 by starting Phase 03, and on 2027-01-01 R4 to R11, R14,
+R15 and building the simulated GRBL in the workflow on GitHub.
 
-**Recommended, still open:** R12 to R17. The plans are written on the basis of these. The project owner can confirm or change them
-before the phase in the last column starts. The table also keeps the accepted ones, R1 to R11, with their reasons.
+**Recommended, still open:** R12, R13, R16 and R17. The plans are written on the basis of these. The project owner can confirm or change them
+before the phase in the last column starts. The table also keeps the accepted ones with their reasons.
 
 | # | Subject | Recommendation | Reason | Phase |
 |---|---|---|---|---|
@@ -85,7 +86,7 @@ before the phase in the last column starts. The table also keeps the accepted on
 | R17 | Origin after a stop | Extends R6: also select the coordinate system of the start again. Restore nothing if the position is doubtful. | A reset goes back to `G54` (run) | 05 |
 
 R5 to R9, R11 and R14 to R17 differ from the original on purpose. They are the changes to controller behavior that `AGENTS.md`
-requires approval for. R5 to R9 and R11 have it; R14 to R17 do not yet.
+requires approval for. R5 to R9, R11, R14 and R15 have it; R16 and R17 do not yet.
 
 ## Target machine
 
@@ -113,10 +114,7 @@ search summaries of the manuals of the 5.5 W laser kits for other Genmitsu machi
 it. It also settles `$13`, `$30`, `$31`, `$32`, the travel (`$130` to `$132`) and homing (`$22`). Was the laser fitted
 when it was read?
 
-**2.** R12 to R17: confirm or change, each before the phase named in the table. R14 and R15 come first.
-
-**3.** May the workflow on GitHub build the simulated GRBL on Linux and macOS? This is the smallest way to find out whether it works on Linux
-at all. It is step 1 of Phase 04.
+**2.** R12, R13, R16 and R17: confirm or change, each before the phase named in the table. R16 and R17 come first.
 
 The repository is public (stated by the project owner), so automatic tests on GitHub do not use paid minutes.
 

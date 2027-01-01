@@ -5,7 +5,7 @@
 ## Handoff
 
 - **Next action:** Phase 04, `docs/planning/phases/04-controller-protocol.md`, when the project owner asks for it.
-- **To confirm:** the recommended decisions R12 to R17 in `ROADMAP.md`, each before the phase named there.
+- **To confirm:** the recommended decisions R12, R13, R16 and R17 in `ROADMAP.md`, each before the phase named there.
 - **Target machine:** Genmitsu Cubiko with the 5.5 W laser attachment; see `ROADMAP.md`.
 - **Needed before Phase 04:** the text that its controller prints at the start and for `$I` and `$$`, and whether the laser was fitted.
 - **Blocker for Linux in Phase 04:** the simulated GRBL was never built or run there; see `RISKS.md`.
@@ -41,7 +41,7 @@ Checked 2026-12-31 on macOS 27.2, Apple Silicon. Commands are in `docs/developme
 | Desktop application launch | **Confirmed** by the project owner on macOS. Not launched on Linux or Windows. |
 | Original's emulator | Not run. It depends on Windows APIs. It will not be ported. |
 | Simulated GRBL 1.1h | Builds and runs with `lasergrbl-native/tests/SimulatedGrbl/build.sh` on macOS |
-| Automatic tests on GitHub, commit `8b878c4` (Phase 03) | **Passed** on Linux and Windows. The macOS job has not run yet: for commit `164eedb`, GitHub had no free Mac and canceled it after 15 minutes, which marks the whole run as failed. |
+| Automatic tests on GitHub, commit `6b15cb2` (end of Phase 03) | **Passed** on macOS, Linux and Windows. GitHub sometimes has no free Mac and cancels that job after 15 minutes, as for `8b878c4`; the whole run is then marked as failed. |
 | Linux and Windows | Tests passed on GitHub. The application was not launched. |
 | Hardware | Not connected |
 
@@ -60,8 +60,9 @@ Newest first. Each entry gives the objective, files changed, results and decisio
   `$13=1` changes position, offset and feed but not settings and power; `$30` not greater than `$31` gives full power even for `S0`; a reset
   goes back to `G54`; position kept and origin restored in 7 of 7 stops.
 - **Not established:** whether the simulator works on Linux.
-- **Proposed, not accepted:** R14 to R17. No accepted decision was changed.
-- **Accepted by the project owner** on the same day: R4 to R11, as recommended. For R10 the plan now says who writes the settings file.
+- **Proposed, not accepted:** R16 and R17. No accepted decision was changed.
+- **Accepted by the project owner** on the same day: R4 to R11, R14 and R15, as recommended, and building the simulated GRBL in the
+  workflow on Linux and macOS. For R10 the plan now says who writes the settings file.
 
 ### 2026-12-31 — Phase 03: Viewer (complete)
 

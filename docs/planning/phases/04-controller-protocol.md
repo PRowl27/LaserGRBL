@@ -1,7 +1,8 @@
 # Phase 04 — Controller protocol
 
 **Status:** pending. **Needs:** 02C. **Revised 2027-01-01:** command lifecycle, compatibility, line validation, inches and the
-simulator. The choices that go beyond the earlier plan are R14 and R15 in the [roadmap](../ROADMAP.md#decisions).
+simulator. The choices that go beyond the earlier plan are R14 and R15 in the [roadmap](../ROADMAP.md#decisions), accepted on
+2027-01-01.
 
 **Open before the end of this phase:** the simulated GRBL has never been built or run on Linux. See *Simulated GRBL* below.
 
@@ -294,7 +295,8 @@ verified. The work on macOS does not depend on it.
 ## Steps
 
 1. **Simulator in the workflow:** run `build.sh` on `ubuntu-latest` and `macos-latest`. It builds the simulator and checks its version. Record
-   the result in `docs/testing/strategy.md` before relying on it. This needs a push, which the project owner has to approve.
+   the result in `docs/testing/strategy.md` before relying on it. The project owner approved building it there on
+   2027-01-01. The push itself still needs their approval.
    Then copy the CSV files; `GrblTexts` with tests. An unknown number gives "Error 99", not an exception.
 2. Line rules, answer types and parser with a theory test per row above.
 3. State, settings, inches and compatibility.
