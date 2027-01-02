@@ -26,5 +26,12 @@ public sealed class JobLease : IDisposable
 
     internal JobLease(GrblConnection connection) { mConnection = connection; }
 
+    /// <summary>
+    /// Sends the line now if GRBL has room for it. It has no timeout. Its result comes in the order of the other events of the connection.
+    /// </summary>
+    /// <returns>False if nothing was sent. Then answered is never called.</returns>
+    /// <exception cref="ArgumentException">The line breaks the rules of <see cref="GrblLine"/>.</exception>
+    public bool TrySend(string line, Action<CommandResult> answered) => mConnection.TrySend(this, line, answered);
+
     public void Dispose() => mConnection.EndJob(this);
 }

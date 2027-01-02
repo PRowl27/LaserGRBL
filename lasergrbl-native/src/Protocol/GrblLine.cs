@@ -48,11 +48,35 @@ public static partial class GrblLine
     [GeneratedRegex(@"^\$0*([0-9]{1,3})(\.[0-9]*)?=(.+)$", RegexOptions.CultureInvariant)]
     private static partial Regex SettingLine();
 
+    [GeneratedRegex(@"G\+?0*(5[4-9])(\.0*)?(?![0-9.])", RegexOptions.CultureInvariant)]
+    private static partial Regex SystemWord();
+
+    [GeneratedRegex(@"M\+?0*(2|30)(\.0*)?(?![0-9.])", RegexOptions.CultureInvariant)]
+    private static partial Regex EndWord();
+
+    //G92.1 clears the offset instead of setting it
+    [GeneratedRegex(@"G\+?0*(10|92)(\.[0-9]*)?(?![0-9])", RegexOptions.CultureInvariant)]
+    private static partial Regex OriginWord();
+
+    [GeneratedRegex(@"G\+?0*92(\.0*)?(?![0-9.])|L\+?0*20(\.0*)?(?![0-9.])", RegexOptions.CultureInvariant)]
+    private static partial Regex OriginHereWord();
+
     internal static LineKind Kind(string line)
     {
         string stored = Stored(line);
         if (!stored.StartsWith('$'))
-            return new LineKind { Moves = stored.Length > 0, Alone = StoringWord().IsMatch(stored) };
+        {
+            bool origin = OriginWord().IsMatch(stored);
+            return new LineKind
+            {
+                Moves = stored.Length > 0,
+                Alone = StoringWord().IsMatch(stored),
+                //The end of a program goes back to G54
+                System = EndWord().IsMatch(stored) ? "G54" : SystemWord().Match(stored) is { Success: true } system ? "G" + system.Groups[1].Value : null,
+                ChangesOrigin = origin,
+                SetsOriginHere = origin && OriginHereWord().IsMatch(stored) && stored.Contains('X') && stored.Contains('Y')
+            };
+        }
 
         Match setting = SettingLine().Match(stored);
         bool jog = stored.StartsWith("$J=", StringComparison.Ordinal);
@@ -86,4 +110,9 @@ internal readonly record struct LineKind
     public bool CheckMode { get; init; }
     public bool OnlyReads { get; init; }
     public GrblResponse.Setting? Setting { get; init; }
+    /// <summary>The coordinate system that is selected after the line, or null if the line does not select one.</summary>
+    public string? System { get; init; }
+    public bool ChangesOrigin { get; init; }
+    /// <summary>It gives X and Y new values where the machine stands. After that, lost steps do not matter any more.</summary>
+    public bool SetsOriginHere { get; init; }
 }

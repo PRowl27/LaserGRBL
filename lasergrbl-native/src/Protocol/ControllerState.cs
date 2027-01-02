@@ -39,6 +39,19 @@ public sealed record ControllerState
     public int PowerOverride { get; init; } = 100;
     public string Pins { get; init; } = "";
     public DateTimeOffset? LastStatus { get; init; }
+    /// <summary>How many statuses arrived. It shows that one is new, also if it says the same as the last.</summary>
+    public int StatusCount { get; init; }
+    /// <summary>How often GRBL has restarted. Each restart clears G92 and selects G54.</summary>
+    public int Restarts { get; init; }
+    /// <summary>The selected coordinate system, G54 to G59.</summary>
+    public string? CoordinateSystem { get; init; }
+    /// <summary>
+    /// The motors may have lost steps, so the machine is perhaps not where GRBL believes it is. It stays true until the user sets the
+    /// origin, homes the machine or connects again.
+    /// </summary>
+    public bool PositionDoubtful { get; init; }
+    /// <summary>How often a single command has changed the origin.</summary>
+    internal int OriginChanges { get; init; }
 
     public int ReceiveBuffer { get; init; } = DefaultReceiveBuffer;
     public GrblSettings Settings { get; init; } = GrblSettings.Empty;
@@ -64,10 +77,14 @@ public sealed record ControllerState
             case GrblResponse.Offset offset when Scale is { } scale:
                 return this with { Offsets = Offsets.SetItem(offset.Name, offset.Value * scale) };
             case GrblResponse.ParserState words when Scale is { } scale:
-                return this with { ParserWords = [.. words.Words.Select(w => InMillimeters(w, scale))] };
+                return Selected(words) with { ParserWords = [.. words.Words.Select(w => InMillimeters(w, scale))] };
+            case GrblResponse.ParserState words: return Selected(words);
             default: return this;
         }
     }
+
+    private ControllerState Selected(GrblResponse.ParserState words)
+    { return this with { CoordinateSystem = words.Words.FirstOrDefault(w => w is "G54" or "G55" or "G56" or "G57" or "G58" or "G59") ?? CoordinateSystem }; }
 
     /// <summary>GRBL has restarted. The settings stay, because GRBL keeps them.</summary>
     internal ControllerState Restarted(string greeting)
@@ -78,6 +95,7 @@ public sealed record ControllerState
             Version = greeting == Greeting ? Version : null,
             Machine = MachineState.Unknown, SubState = null, AlarmCode = null, Power = null, Pins = "",
             FeedOverride = 100, RapidOverride = 100, PowerOverride = 100,
+            Restarts = Restarts + 1, CoordinateSystem = "G54",
         }).Judged();
     }
 
@@ -111,6 +129,7 @@ public sealed record ControllerState
         ControllerState next = this with
         {
             Machine = status.State, SubState = status.SubState, Pins = status.Pins, Power = status.Power ?? Power,
+            StatusCount = StatusCount + 1,
             AlarmCode = status.State == MachineState.Alarm ? AlarmCode : null
         };
         if (status.Overrides is { } o)

@@ -25,6 +25,9 @@ internal sealed class ScriptedController : Stream
     public string Inches = "0";
     /// <summary>The answer to a line. Null: the test answers later with Say.</summary>
     public Func<string, string[]?> Answer = _ => ["ok"];
+    /// <summary>Called for every real-time byte, before the usual answer.</summary>
+    public Action<RealtimeCommand>? OnCommand;
+    public string[] MoreSettings = [];
     public int ReadSize = int.MaxValue;
     public bool FailWrites;
     public ManualResetEventSlim? BlockWrites;
@@ -124,7 +127,7 @@ internal sealed class ScriptedController : Stream
                     string[]? answer = line switch
                     {
                         "$I" => [Version, "[OPT:V,15,128]", "ok"],
-                        "$$" => ["$13=" + Inches, "$30=1000", "$31=0", "$32=1", "$110=500.000", "ok"],
+                        "$$" => ["$13=" + Inches, "$30=1000", "$31=0", "$32=1", "$110=500.000", .. MoreSettings, "ok"],
                         "$G" => ["[GC:G0 G54 G17 G21 G90 G94 M5 M9 T0 F0 S0]", "ok"],
                         "$#" => ["[G54:0.000,0.000,0.000]", "ok"],
                         _ => null
@@ -140,6 +143,7 @@ internal sealed class ScriptedController : Stream
     private void OnRealtime(RealtimeCommand command)
     {
         Realtime.Add((byte)command);
+        OnCommand?.Invoke(command);
         if (command == RealtimeCommand.StatusQuery && Status != null) Say(Status);
         if (command == RealtimeCommand.Reset)
         {

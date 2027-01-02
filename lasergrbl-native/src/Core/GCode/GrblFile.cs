@@ -8,6 +8,7 @@
 // Changed: loading runs on the caller's thread and lets exceptions through. Upstream uses its own thread and logs them.
 // Changed 2026-12-31: ranges include the start of a cut and leave out arcs from before the laser was on, which fixes the
 // defects D6 and D12. Lines that GRBL refuses are listed. See docs/planning/phases/02c-parser-corrections.md.
+// Changed 2027-01-01: remembers the powers, the highest feed rate and the lines with $, for the checks before a job.
 // Left out: loading events and drawing (Phase 03); saving and raster conversion (Phase 07); SVG conversion (Phase 08);
 // test patterns.
 
@@ -31,7 +32,21 @@ namespace Core.GCode
 		private TimeSpan mEstimatedTotalTime;
 		private List<int> mLineNumbers = new List<int>(); //in the file, for each command
 		private List<GCodeProblem> mProblems = new List<GCodeProblem>();
+		private Dictionary<decimal, int> mPowers = new Dictionary<decimal, int>();
+		private List<int> mControllerLines = new List<int>();
 		public List<GrblCommand> Commands => list;
+
+		/// <summary>The number of each command's line in its file, starting at 1 and counting blank lines.</summary>
+		public IReadOnlyList<int> LineNumbers => mLineNumbers;
+
+		/// <summary>Every S above 0 in the program, and on how many lines it is.</summary>
+		public IReadOnlyDictionary<decimal, int> Powers => mPowers;
+
+		/// <summary>The highest feed rate that the program uses, in mm/min. Without lines in G93 mode.</summary>
+		public decimal MaxFeed { get; private set; }
+
+		/// <summary>The numbers of the lines that start with $. They are commands for the controller, not G-code.</summary>
+		public IReadOnlyList<int> ControllerLines => mControllerLines;
 
 		/// <summary>The lines that GRBL refuses. A line with only a "%" is not listed, because it means nothing.</summary>
 		public IReadOnlyList<GCodeProblem> Problems => mProblems;
@@ -118,6 +133,9 @@ namespace Core.GCode
 			mRange.UpdateXYRange("X0", "Y0", false);
 			mEstimatedTotalTime = TimeSpan.Zero;
 			mProblems.Clear();
+			mPowers.Clear();
+			mControllerLines.Clear();
+			MaxFeed = 0;
 
 			for (int i = 0; i < list.Count; i++)
 			{
@@ -129,6 +147,7 @@ namespace Core.GCode
 				(decimal startX, decimal startY) = (spb.X.Number, spb.Y.Number);
 				try
 				{
+					cmd.BuildHelper();
 					TimeSpan delay = spb.AnalyzeCommand(cmd, true, maxRateX);
 
 					if (cmd.Error != null)
@@ -138,6 +157,13 @@ namespace Core.GCode
 					}
 					else
 					{
+						if (cmd.IsGrblCommand)
+							mControllerLines.Add(mLineNumbers[i]);
+						else if (cmd.S is { Number: > 0 } power)
+							mPowers[power.Number] = mPowers.GetValueOrDefault(power.Number) + 1;
+						if (spb.G1G2G3 && spb.FeedPerMinute && cmd.IsMovement)
+							MaxFeed = Math.Max(MaxFeed, spb.F.Number);
+
 						mRange.UpdateSRange(spb.S);
 
 						if (spb.LineBurned)

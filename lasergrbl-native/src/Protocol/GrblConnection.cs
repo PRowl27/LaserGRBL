@@ -36,6 +36,8 @@ public sealed class GrblConnection : IDisposable
         public readonly TaskCompletionSource<CommandResult> Completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
         /// <summary>For our own queries. Called inside the lock.</summary>
         public Action<CommandResult>? Done;
+        /// <summary>For lines of a job. Raised like an event, so that it keeps its place among them.</summary>
+        public Action<CommandResult>? Answered;
         public bool Finished;
         public bool Overdue;
         public bool Restarts = kind.Restores;
@@ -339,6 +341,29 @@ public sealed class GrblConnection : IDisposable
         }
     }
 
+    internal bool TrySend(JobLease job, string line, Action<CommandResult> answered)
+    {
+        if (GrblLine.Problem(line, mState.ReceiveBuffer) is { } problem) throw new ArgumentException(problem, nameof(line));
+        var command = new Command(line, GrblLine.Kind(line), Timeout.InfiniteTimeSpan) { Answered = answered };
+        lock (mWriteLock)
+        {
+            lock (mLock)
+            {
+                if (mJob != job || mClosed || mAwaitingGreeting || mState.Phase != ConnectionPhase.Ready || mWaiting.Count > 0 || !HasRoom(command)) return false;
+                Register(command);
+            }
+            Write(Encoding.ASCII.GetBytes(line + "\n"));
+        }
+        Flush();
+        return true;
+    }
+
+    internal void MarkPositionDoubtful()
+    {
+        lock (mLock) Change(mState with { PositionDoubtful = true });
+        Flush();
+    }
+
     internal void EndJob(JobLease job)
     {
         lock (mLock)
@@ -371,8 +396,7 @@ public sealed class GrblConnection : IDisposable
     {
         if (mClosed || mAwaitingGreeting || mState.CommandOverdue || mWaiting.First is not { } first) return null;
         Command command = first.Value;
-        if (mSent.Last?.Value.Kind.Alone == true) return null;
-        if (mUnanswered + command.Length > mState.ReceiveBuffer - 1)
+        if (!HasRoom(command))
         {
             if (mSent.Count > 0) return null;
             //The controller has reported a smaller buffer since the line was accepted. It would block all others
@@ -382,12 +406,20 @@ public sealed class GrblConnection : IDisposable
         }
 
         mWaiting.RemoveFirst();
+        Register(command);
+        return command;
+    }
+
+    private bool HasRoom(Command command)
+    { return mSent.Last?.Value.Kind.Alone != true && mUnanswered + command.Length <= mState.ReceiveBuffer - 1; }
+
+    private void Register(Command command)
+    {
         mSent.AddLast(command);
         mUnanswered += command.Length;
         if (command.Timeout != Timeout.InfiniteTimeSpan)
             command.Timer = mTime.CreateTimer(_ => OnTimeout(command), null, command.Timeout, Timeout.InfiniteTimeSpan);
         Log(TrafficDirection.Sent, command.Text);
-        return command;
     }
 
     //Needs mWriteLock
@@ -483,6 +515,10 @@ public sealed class GrblConnection : IDisposable
         if (response is GrblResponse.Ok)
         {
             if (command.Kind.Setting is { } setting) Change(mState.Apply(setting));
+            if (command.Kind.System is { } system) Change(mState with { CoordinateSystem = system });
+            //A job does not know where the machine really is. Only the user can end the doubt
+            if (command.Answered == null && command.Kind.ChangesOrigin) Change(mState with { OriginChanges = mState.OriginChanges + 1 });
+            if (command.Kind.Homing || (command.Answered == null && command.Kind.SetsOriginHere)) Change(mState with { PositionDoubtful = false });
             if (command.Restarts) mAwaitingGreeting = true;
             if (command.Kind.Restores) mReadAgainAfterGreeting = true;
         }
@@ -613,7 +649,8 @@ public sealed class GrblConnection : IDisposable
         if (command.Finished) return;
         command.Finished = true;
         command.Cancellation.Unregister();      //Dispose would wait for a callback that may be waiting for our lock
-        mCompletions.Enqueue(() => command.Completion.SetResult(result));
+        if (command.Answered is { } answered) mEvents.Enqueue(() => answered(result));
+        else mCompletions.Enqueue(() => command.Completion.SetResult(result));
         command.Done?.Invoke(result);
     }
 
