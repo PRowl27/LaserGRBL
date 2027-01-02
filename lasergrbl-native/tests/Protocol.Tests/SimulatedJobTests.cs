@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using Core.GCode;
 
@@ -14,16 +15,24 @@ internal sealed class SimulatedJob : IDisposable
     public readonly GrblConnection Connection;
     public readonly JobRunner Runner;
 
-    private SimulatedJob(int speed)
+    private readonly ConcurrentQueue<string> mTraffic = new();
+
+    private SimulatedJob(SimulatedGrblProcess process)
     {
-        Process = new SimulatedGrblProcess(speed);
+        Process = process;
         Connection = new GrblConnection(Process, TimeProvider.System);
         Runner = new JobRunner(Connection, TimeProvider.System);
+        long start = Stopwatch.GetTimestamp();
+        Connection.Traffic += t =>
+        {
+            mTraffic.Enqueue(FormattableString.Invariant($"{Stopwatch.GetElapsedTime(start).TotalSeconds:0.000} {t.Direction} {t.Text}"));
+            if (mTraffic.Count > 80) mTraffic.TryDequeue(out _);
+        };
     }
 
     public static async Task<SimulatedJob> Open(int speed = 1, params string[] lines)
     {
-        var job = new SimulatedJob(speed);
+        var job = new SimulatedJob(await SimulatedGrblProcess.Start(speed));
         try
         {
             await job.Connection.ConnectAsync().WaitAsync(Limit);
@@ -68,6 +77,14 @@ internal sealed class SimulatedJob : IDisposable
     public void Start(GrblFile file) => Assert.Empty(Runner.Start(file));
 
     public Task Ends() => Until(() => Progress is { Phase: not JobPhase.Idle, IsActive: false }, "end of the job");
+
+    /// <summary>The job has ended in this way and without a message. Otherwise the last traffic shows why.</summary>
+    public void HasEnded(JobPhase phase)
+    {
+        if (Progress.Phase != phase || Progress.Message != null)
+            Assert.Fail($"Not {phase} without a message: {Progress}\n{string.Join('\n', mTraffic)}");
+    }
+
     public Task Is(JobPhase phase) => Until(() => Progress.Phase == phase, phase.ToString());
 
     /// <summary>
@@ -92,15 +109,11 @@ internal sealed class SimulatedJob : IDisposable
 /// <summary>Whole jobs on GRBL's own firmware. Nothing here touches a real port.</summary>
 public class SimulatedJobTests
 {
-    private static readonly SemaphoreSlim Room = new(Math.Clamp(Environment.ProcessorCount / 3, 1, 5));
-
-    //Each case has its own GRBL. They run at the same time, as many as the computer has room for
+    //Each case has its own GRBL. They run at the same time, as many as SimulatedGrblProcess.Room allows
     private static Task Each<T>(IEnumerable<T> cases, Func<T, Task> test) => Task.WhenAll(cases.Select(c => Task.Run(async () =>
     {
-        await Room.WaitAsync();
         try { await test(c); }
         catch (Exception e) when (e is not OperationCanceledException) { throw new InvalidOperationException($"Case {c}: {e.Message}", e); }
-        finally { Room.Release(); }
     })));
 
     private static Task Once(Func<Task> test) => Each([0], _ => test());
@@ -135,7 +148,7 @@ public class SimulatedJobTests
         Assert.Equal(0, job.State.Power);
         job.Runner.Resume();
         await job.Ends();
-        Assert.Equal((JobPhase.Completed, null), (job.Progress.Phase, job.Progress.Message));
+        job.HasEnded(JobPhase.Completed);
         Near(V(0), job.Position);
         job.LaserIsOffAtRest();
 
@@ -164,7 +177,7 @@ public class SimulatedJobTests
         }
         job.Runner.Stop();
         await job.Ends();
-        Assert.Equal((JobPhase.Stopped, null), (job.Progress.Phase, job.Progress.Message));
+        job.HasEnded(JobPhase.Stopped);
         Assert.Equal(held!.MachinePosition, job.Position);
         await job.Idle();
         Near(V(4, 3), job.State.WorkOffset, job.State.PositionTolerance);
@@ -197,7 +210,7 @@ public class SimulatedJobTests
         await job.Until(() => job.State.WorkPosition is { Y: > 5 }, "G1");
         job.Runner.Stop();
         await job.Ends();
-        Assert.Equal((JobPhase.Stopped, null), (job.Progress.Phase, job.Progress.Message));
+        job.HasEnded(JobPhase.Stopped);
         Near(V(10, 10), job.State.WorkOffset, job.State.PositionTolerance);
         await job.Idle();
         await job.Send("$#");
@@ -233,7 +246,7 @@ public class SimulatedJobTests
             await job.Until(() => job.State.WorkPosition is { Y: > 3 }, "G1");
             job.Runner.Stop();
             await job.Ends();
-            Assert.Equal((JobPhase.Stopped, null), (job.Progress.Phase, job.Progress.Message));
+            job.HasEnded(JobPhase.Stopped);
             await job.Idle();
             differences.Add(job.State.WorkOffset!.Value - origin);
             await job.Send("G0 X0 Y0");
@@ -301,7 +314,7 @@ public class SimulatedJobTests
                 Near(V(5), job.Position);
                 job.Runner.Resume();
                 await job.Ends();
-                Assert.Equal((JobPhase.Completed, null), (job.Progress.Phase, job.Progress.Message));
+                job.HasEnded(JobPhase.Completed);
                 break;
             case "ends":
                 job.Start(Shape);
@@ -344,7 +357,8 @@ public class SampleFileTests
         job.Start(file);
         long start = Stopwatch.GetTimestamp();
         while (job.Progress.IsActive && Stopwatch.GetElapsedTime(start) < TimeSpan.FromMinutes(10)) await Task.Delay(50);
-        Assert.Equal((JobPhase.Completed, null, file.Count, file.Count), (job.Progress.Phase, job.Progress.Message, job.Progress.Sent, job.Progress.Answered));
+        job.HasEnded(JobPhase.Completed);
+        Assert.Equal((file.Count, file.Count), (job.Progress.Sent, job.Progress.Answered));
         Assert.Empty(errors);
         await job.Idle();
         Assert.Equal((0m, 0m), (Math.Round(job.Position.X, 2), Math.Round(job.Position.Y, 2)));

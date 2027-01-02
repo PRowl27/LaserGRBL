@@ -16,6 +16,12 @@ internal sealed class SimulatedGrblProcess : Stream
 {
     public static readonly string? Program = Find();
 
+    /// <summary>
+    /// How many may run at the same time. Each one keeps two processors busy, and with too little time its clock falls behind.
+    /// So other long tests take a place here too.
+    /// </summary>
+    public static readonly SemaphoreSlim Room = new(Math.Clamp(Environment.ProcessorCount / 4, 1, 5));
+
     private readonly Process mProcess;
     private readonly Stream mInput, mOutput;
     private readonly string mFolder;
@@ -32,7 +38,18 @@ internal sealed class SimulatedGrblProcess : Stream
     }
 
     /// <param name="speed">How much faster than in reality, at most. Use 1 to see what happens during a pause or a stop.</param>
-    public SimulatedGrblProcess(int speed = 20)
+    public static async Task<SimulatedGrblProcess> Start(int speed = 20)
+    {
+        await Room.WaitAsync();
+        try { return new SimulatedGrblProcess(speed); }
+        catch
+        {
+            Room.Release();
+            throw;
+        }
+    }
+
+    private SimulatedGrblProcess(int speed)
     {
         //It keeps its memory in a file in the current folder, so each one gets its own
         mFolder = Directory.CreateTempSubdirectory("simulated-grbl-").FullName;
@@ -70,9 +87,13 @@ internal sealed class SimulatedGrblProcess : Stream
     {
         if (Interlocked.Exchange(ref mClosed, 1) == 0)
         {
-            mProcess.Kill();
-            mProcess.WaitForExit(5000);
-            Directory.Delete(mFolder, true);
+            try
+            {
+                mProcess.Kill();
+                mProcess.WaitForExit(5000);
+                Directory.Delete(mFolder, true);
+            }
+            finally { Room.Release(); }
         }
         base.Dispose(disposing);
     }

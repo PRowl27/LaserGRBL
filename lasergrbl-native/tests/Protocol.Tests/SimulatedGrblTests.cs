@@ -7,7 +7,7 @@ public class SimulatedGrblTests
 
     private static async Task<GrblConnection> Connect()
     {
-        var connection = new GrblConnection(new SimulatedGrblProcess(), TimeProvider.System);
+        var connection = new GrblConnection(await SimulatedGrblProcess.Start(), TimeProvider.System);
         await connection.ConnectAsync().WaitAsync(Limit);
         return connection;
     }
@@ -161,7 +161,7 @@ public class SimulatedGrblTests
     [SimulatedFact]
     public async Task EndOfTheProcessIsNoticed()
     {
-        var process = new SimulatedGrblProcess();
+        SimulatedGrblProcess process = await SimulatedGrblProcess.Start();
         using var connection = new GrblConnection(process, TimeProvider.System);
         await connection.ConnectAsync().WaitAsync(Limit);
         Task<CommandResult> command = connection.SendAsync("G4 P60", Timeout.InfiniteTimeSpan);

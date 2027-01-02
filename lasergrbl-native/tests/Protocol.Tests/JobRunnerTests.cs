@@ -671,10 +671,15 @@ public class JobRunnerTests
     public async Task RandomSequences()
     {
         const int Groups = 8, PerGroup = 1250;
-        await Task.WhenAll(Enumerable.Range(0, Groups).Select(g => Task.Run(async () =>
+        await SimulatedGrblProcess.Room.WaitAsync();
+        try
         {
-            for (int i = 0; i < PerGroup; i++) await RandomSequence(g * PerGroup + i);
-        })));
+            await Task.WhenAll(Enumerable.Range(0, Groups).Select(g => Task.Run(async () =>
+            {
+                for (int i = 0; i < PerGroup; i++) await RandomSequence(g * PerGroup + i);
+            })));
+        }
+        finally { SimulatedGrblProcess.Room.Release(); }
     }
 
     private static async Task RandomSequence(int seed)
