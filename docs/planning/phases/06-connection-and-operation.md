@@ -1,11 +1,17 @@
 # Phase 06 — Connection and operation
 
-**Status:** pending. **Needs:** 03 and 05.
+**Status:** split on 2027-01-02 into two parts. **06A (foundations): complete on macOS, 2027-01-02;** see [Result of 06A](#result-of-06a). **06B (window): pending,**
+it starts when the project owner asks for it. **Needs:** 03 and 05.
 
 ## Objective
 
 The window can connect to a controller, move it, set the origin, frame and run a job, and it remembers settings. Everything is
 tried against the simulated GRBL.
+
+| Part | Contents | Ends with |
+|---|---|---|
+| 06A — Foundations | Serial port, settings, traffic log, `MachineActions`, keeping the computer awake. Nothing of it is visible yet. | Automated tests |
+| 06B — Window | View models, window, position and progress in the view, console, `--simulate` | The project owner tries it in simulation |
 
 **Out of scope:** live overrides, custom buttons, focus and blink, WiFi, changing controller settings in a table.
 
@@ -130,10 +136,12 @@ real one.
 
 ## Steps
 
-1. `SerialPorts`, with a virtual terminal test on macOS and Linux (`openpty`; skip on Windows).
-2. Settings and log. 3. `MachineActions` with a test per row of the table. 4. View models for connection, state, job, jog.
-5. Window. 6. Position and progress in the view. 7. Keep awake. 8. `--simulate` and headless window tests.
-9. The project owner tries the window in simulation (list below). 10. Documents.
+**06A, done:** 1. `SerialPorts`, with a virtual terminal test on macOS and Linux (`openpty`; skip on Windows). 2. Settings and log.
+3. `MachineActions` with a test per row of the table. 4. Keep awake. 5. Documents.
+
+**06B:** 1. View models for connection, state, job, jog. They connect the parts of 06A: see [What 06B has to do with them](#what-06b-has-to-do-with-them).
+2. Window. 3. Position and progress in the view. 4. `--simulate` and headless window tests. 5. The project owner tries the window in
+simulation (list below). 6. Documents.
 
 ## Tests
 
@@ -152,7 +160,48 @@ position; close during a job; start again and see that settings were kept.
 
 ## Acceptance criteria
 
-- [ ] All tests pass on macOS; Linux from the automatic tests or reported as not run.
+- [ ] All tests pass on macOS; Linux from the automatic tests or reported as not run. *(06A: macOS passed; Linux not run yet.)*
 - [ ] The project owner has completed the check above.
 - [ ] No real port was opened, and the report says so.
 - [x] R4, R10 and R11 are recorded as accepted or changed.
+
+## Result of 06A
+
+Done on macOS, 2027-01-02. **Nothing was tested on hardware,** and no real port was opened.
+
+| Part | File |
+|---|---|
+| Serial port | `src/Serial/SerialPorts.cs`, with the package `System.IO.Ports` 11.0.1 (R4, Microsoft, MIT) |
+| Machine actions | `src/Protocol/MachineActions.cs` |
+| Settings, traffic log, keeping awake | `AppSettings.cs`, `TrafficLog.cs` and `KeepAwake.cs` in `src/Desktop/` |
+
+- **Tests:** 61 new ones: `SerialPortTests`, `MachineActionsTests` and `StorageTests`. One of them moves the simulated GRBL. They also passed with little
+  processor time.
+- **Deliberate mistakes:** 20 different ones in scratch copies. 17 were found at once. Two showed gaps in the tests, which are closed. One showed that
+  a check in the code was not needed; it was removed.
+
+### What the plan left open or that was done differently
+
+- **Power of the laser frame:** the plan said at least `S1`. With `$30=1` that is full power. Now a power below 1 is not rounded: `S0.03` in that case.
+- **Stop without a job:** ends jogs with `0x85`. While homing, or if the state is `Run`, `Hold`, `Door` or `Home`, it resets the controller, because nothing else ends these.
+- **Stop jogging** sends `0x85` a second time when GRBL answers a jog that was on its way. GRBL ignores the first one if it has not begun the jog.
+- **Alarm 1 and 2** (limit switch, soft limit): Home and Unlock are refused until a reset, because GRBL reads nothing before it.
+- **Only one movement at a time,** except jogs. Set origin, frame, home and a job wait until the last jog is finished, also if the last status still says `Idle`.
+- **Three jogs at most,** one that moves and two that wait. A jog counts as finished when the machine has left its line.
+- **A file that stays in one place** has no frame.
+- **Traffic log:** real-time commands are marked `rt`; the original has only `tx` and `rx`. A full file says so and ends; the job goes on.
+- **Settings:** values that make no sense, such as a jog step of 0, become the default. If the file cannot be read or is from a newer version, changes are not saved.
+
+### Not tested
+
+- A real serial port. macOS lets a virtual terminal be opened twice, so "in use by another program" is tried for real only on Linux.
+- Linux: the tests run there with the next push. Whether `systemd-inhibit` keeps a desktop awake can only be seen on one.
+- Windows: opening a port, and the list of ports beyond "it does not fail".
+
+### What 06B has to do with them
+
+- Use one `JobRunner` and one `MachineActions` for the whole life of a connection. Start jobs with `MachineActions.StartJob`, not with the runner.
+- Ask before `Unlock`, `TurnOnLaserMode` and the first `StartLaserFrame`. Show `FrameWarning` before a frame.
+- Call `KeepAwake.Begin` at the start of a job and dispose it at the end. Show its `Warning`. On Linux it takes up to 0.2 s.
+- Send the traffic of the connection to a `TrafficLog`. Save the settings when they change, and show the messages of `SettingsFile`.
+- Write the rules for the console; they are in the table above and not in `MachineActions` yet.

@@ -38,6 +38,9 @@ Failures are tested with a scripted controller that gives any answer at any time
   that at most 127 bytes are unanswered.
 - **`SimulatedGrblProcess`** starts `grbl_sim.exe`. Tests marked `[SimulatedFact]` are reported as skipped if it was not built.
 
+`SerialPortTests` opens virtual terminals that it creates itself (`openpty`), with a scripted controller at the other end. It checks the name before
+opening one. Windows has none, so these tests are skipped there.
+
 For jobs, `JobRig` makes the scripted controller behave as GRBL does at a pause and a reset, and `SimulatedJob` runs whole jobs on the simulated GRBL.
 Its `Recording` has the position and the laser output every 0.01 s. `JobRunnerTests.RandomSequences` names the seed when it fails.
 `SimulatedGrblProcess.Room` limits how many simulators run at the same time: each one keeps two processors busy.
@@ -70,9 +73,9 @@ Record actual status rather than assuming portability:
 
 | Target      | Build               | Tests               | Launch     | Simulated GRBL | Hardware       |
 |-------------|---------------------|---------------------|------------|----------------|----------------|
-| macOS ARM64 | Passed (2027-01-01) | Passed (2027-01-01) | Confirmed by the project owner | Port tested against it, 04 and 05 (2027-01-01) | Not authorized |
-| Linux x64   | Passed, 04 (GitHub) | Passed, 04 (GitHub) | Not tested | Port tested against it, 04 (GitHub, 2027-01-01) | Not authorized |
-| Windows x64 | Passed, 04 (GitHub) | Passed, 04 (GitHub) | Not tested | Not tested: these tests are skipped | Not authorized |
+| macOS ARM64 | Passed (2027-01-02) | Passed (2027-01-02) | Confirmed by the project owner | Port tested against it, 04 to 06A (2027-01-02) | Not authorized |
+| Linux x64   | Passed, 05 (GitHub) | Passed, 05 (GitHub) | Not tested | Port tested against it, 04 and 05 (GitHub, 2027-01-02) | Not authorized |
+| Windows x64 | Passed, 05 (GitHub) | Passed, 05 (GitHub) | Not tested | Not tested: these tests are skipped | Not authorized |
 
 ## Verification by task type
 

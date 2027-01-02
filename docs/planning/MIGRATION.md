@@ -1,16 +1,17 @@
 # Migration log
 
-**Status:** Phases 01, 02A, 02B, 02C and 03 complete. Phase 04 works on macOS and Linux and has one open point. Phase 05 works in simulation on macOS and Linux. All later phases are planned in `ROADMAP.md`.
+**Status:** Phases 01, 02A, 02B, 02C and 03 complete. Phase 04 works on macOS and Linux and has one open point. Phase 05 works in simulation on macOS and Linux. Phase 06A works on macOS. All later phases are planned in `ROADMAP.md`.
 
 ## Handoff
 
-- **Next action:** see whether the workflow passes on macOS too, after the simulator fixes are pushed. Then Phase 06,
+- **Next action:** see whether the tests of 06A pass on Linux, in the workflow. Then Phase 06B, the window,
   `docs/planning/phases/06-connection-and-operation.md`, when the project owner asks for it.
+- **macOS in the workflow:** the project owner decided on 2027-01-02 that the tests on the local Mac are enough. That job may fail for lack of a free Mac.
 - **To confirm:** the recommended decisions R12 and R13 in `ROADMAP.md`, each before the phase named there.
 - **Target machine:** Genmitsu Cubiko with the 5.5 W laser attachment; see `ROADMAP.md`.
 - **Needed to finish Phase 04:** the text that its controller prints at the start and for `$I` and `$$`, and whether the laser was fitted. The project
   owner does not have the machine available at the moment (2027-01-01).
-- **Migrated so far:** the G-code parser and file analysis. **New:** a viewer for G-code files, and the GRBL connection and job control without a user interface.
+- **Migrated so far:** the G-code parser and file analysis. **New:** a viewer for G-code files, and the GRBL connection, job control, serial port and machine actions without a user interface.
 - No hardware has been connected, and no commands have been sent to a physical GRBL controller.
 
 ### Intended differences from the original in jobs
@@ -39,13 +40,13 @@
 
 ## Verification summary
 
-Checked 2026-12-31 and 2027-01-01 on macOS 27.2, Apple Silicon. Commands are in `docs/development/building.md`.
+Checked 2026-12-31 to 2027-01-02 on macOS 27.2, Apple Silicon. Commands are in `docs/development/building.md`.
 
 | Check | Result |
 |---|---|
 | Upstream source | `LaserGRBL/`, `LaserGRBL.Tests/` and `LaserGRBL.sln` are identical to `upstream/master` (`1f9337b`) |
 | Solution build | **Passed**: eight projects, 0 warnings, 0 errors |
-| Tests | **769 passed**, 0 failed, 0 skipped (2027-01-01). 17 of them use the simulated GRBL. |
+| Tests | **830 passed**, 0 failed, 0 skipped (2027-01-02). 18 of them use the simulated GRBL. |
 | Port compared with the original | **Same results** in three languages, on lines that GRBL accepts and without a known defect |
 | Port compared with GRBL 1.1h | **Same first error** on 245 recorded programs |
 | Upstream build, as published | **Failed**: MSB3644, no .NET Framework 4.0 reference assemblies |
@@ -54,12 +55,22 @@ Checked 2026-12-31 and 2027-01-01 on macOS 27.2, Apple Silicon. Commands are in 
 | Original's emulator | Not run. It depends on Windows APIs. It will not be ported. |
 | Simulated GRBL 1.1h | Builds and runs with `lasergrbl-native/tests/SimulatedGrbl/build.sh` on macOS |
 | Automatic tests on GitHub, commit `58b3a7d` (Phase 04) | **Passed** on Linux, with the simulated GRBL, and on Windows, without it. The macOS job was still waiting for a free Mac when this was written. It last passed for `6b15cb2` (Phase 03). GitHub cancels it after 15 minutes of waiting, and the whole run is then marked as failed. |
+| Automatic tests on GitHub, commit `5577cc3` (Phase 05) | **Passed** on Linux, with the simulated GRBL, and on Windows, without it. macOS did not run: no Mac was free. |
 | Linux and Windows | Tests passed on GitHub. The application was not launched. |
 | Hardware | Not connected |
 
 ## Log
 
 Newest first. Each entry gives the objective, files changed, results and decisions.
+
+### 2027-01-02 — Phase 06A: Foundations of operation (on macOS)
+
+- **Objective:** everything that the window of 06B needs, without the window. The project owner approved splitting Phase 06.
+- **Added:** `SerialPorts.cs`, `MachineActions.cs`, `AppSettings.cs`, `TrafficLog.cs` and `KeepAwake.cs` in `lasergrbl-native/src/`, and their tests.
+- **Dependency added:** `System.IO.Ports` 11.0.1, as accepted in R4. .NET has no serial port without it.
+- **Results:** 61 new tests passed on macOS. Details and differences from the plan are in `docs/planning/phases/06-connection-and-operation.md`, section
+  *Result of 06A*.
+- **Not tested:** hardware. Only virtual terminals that the tests created were opened. Linux runs with the next push.
 
 ### 2027-01-01 — Phase 05: Job control (in simulation, on macOS)
 
@@ -73,7 +84,8 @@ Newest first. Each entry gives the objective, files changed, results and decisio
   `docs/planning/phases/05-job-control.md`, section *Result*.
 - **First runs on GitHub:** 1 of 314 tests failed on Linux, because the clock of the simulator stopped on a busy computer. With that fixed, Linux and
   Windows passed with commit `52bb65b` and macOS failed. Four more faults of the simulator are fixed since then in
-  `docs/planning/phases/attachments/grbl-sim-fixes.patch`; not yet run on GitHub. They are listed in the plan of the phase.
+  `docs/planning/phases/attachments/grbl-sim-fixes.patch`. With them, Linux and Windows passed with commit `5577cc3`; macOS did not run, because no Mac
+  was free. They are listed in the plan of the phase.
 - **Not tested:** hardware. No machine was connected and no real port was opened.
 
 ### 2027-01-01 — Phase 04: Controller protocol (one open point)

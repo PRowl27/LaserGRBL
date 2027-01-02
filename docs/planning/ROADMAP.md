@@ -4,7 +4,7 @@
 maintainable fork, preserve upstream behavior and G-code compatibility, and avoid unnecessary divergence.
 
 **Revised 2026-12-31.** This version replaces the earlier phases 02C to 07. **Revised 2027-01-01:** details for 04, 05 and v0.1, and the
-proposals R14 to R17. No accepted decision was changed. On the same day the project owner accepted R4 to R11 and R14 to R17, R17 in a changed form.
+proposals R14 to R17. No accepted decision was changed. **2027-01-02:** 06 is split into 06A and 06B. On the same day the project owner accepted R4 to R11 and R14 to R17, R17 in a changed form.
 
 ## How to use these plans
 
@@ -32,7 +32,8 @@ program; **source** means read in the code. Unmarked design statements are decis
 | [03 — Viewer](phases/03-viewer.md) | Opens a file and shows its toolpath, size and time | **Complete** |
 | [04 — Controller protocol](phases/04-controller-protocol.md) | Understands everything GRBL 1.1 says; talks to a simulated GRBL | **Works on macOS and Linux.** Open: text of the real controller |
 | [05 — Job control](phases/05-job-control.md) | Sends, pauses and stops a job in simulation | **Works on macOS and Linux, in simulation** |
-| [06 — Connection and operation](phases/06-connection-and-operation.md) | Serial port, jogging, origin, framing, saved settings | Pending |
+| [06A — Foundations of operation](phases/06-connection-and-operation.md) | Serial port, machine actions, saved settings, traffic log | **Works on macOS, in simulation.** Open: the same tests on Linux |
+| [06B — Window for operation](phases/06-connection-and-operation.md) | Connecting, jogging, origin, framing and running a job in the window | Pending |
 | [v0.1 — First release](phases/v0.1-release.md) | Packages, then a hardware test run by the project owner | Pending |
 | [07 — Raster import](phases/07-raster-import.md) | Images become G-code | Pending |
 | [08 — SVG import](phases/08-svg-import.md) | Drawings become G-code | Pending |

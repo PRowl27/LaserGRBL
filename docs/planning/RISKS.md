@@ -23,7 +23,7 @@ preview rendering stay off the critical path.
 | **Wrong power limits give full power.** With `$30` not greater than `$31`, GRBL uses full power for every `S`, also `S0` and at standstill. | Simulated GRBL and `spindle_control.c` | Refuse the job (R16). Check by hand before the hardware test. | 05, v0.1 |
 | **A reset changes the active coordinate system to `G54`** | Simulated GRBL | Select it again after a stop (R17). | 05 |
 | **The origin is restored although the position may be wrong.** If the motors lost steps in a reset during a movement, the next job burns in the wrong place or hits a clamp. | Choice of the project owner (R17), provisional | Warning that stays until the origin is set or the machine is homed, and again before the next job. Revisit after the hardware test. | 05, 06, v0.1 |
-| **No USB serial implementation works on macOS** | §4 | `System.IO.Ports` (R4), tried with a virtual terminal only. | 06 |
+| **No USB serial implementation works on macOS** | §4 | `System.IO.Ports` (R4), in use since 06A. Tested with virtual terminals only. | 06 |
 | **`BinaryFormatter` was removed from .NET** | §3 | JSON for settings (R10). Project files are postponed. | 06 |
 | **`GrblCore` is coupled to the UI** | §3 | Write the protocol new, with `GrblCore` as the source of behavior. | 04, 05 |
 | **WinForms has no macOS or Linux implementation** | §11 | Rebuild the UI on Avalonia (R1). | 03 |
