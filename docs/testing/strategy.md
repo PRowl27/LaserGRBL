@@ -40,6 +40,7 @@ Failures are tested with a scripted controller that gives any answer at any time
 
 For jobs, `JobRig` makes the scripted controller behave as GRBL does at a pause and a reset, and `SimulatedJob` runs whole jobs on the simulated GRBL.
 Its `Recording` has the position and the laser output every 0.01 s. `JobRunnerTests.RandomSequences` names the seed when it fails.
+`SimulatedGrblProcess.Room` limits how many simulators run at the same time: each one keeps two processors busy.
 
 ## Comparing with the original
 

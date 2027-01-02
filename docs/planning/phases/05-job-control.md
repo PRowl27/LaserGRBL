@@ -256,6 +256,10 @@ Steps 1 to 8 are done, on macOS, 2027-01-01. **Nothing was tested on hardware:**
 - **314 tests in `Protocol.Tests` passed,** 132 of them new. 17 use the simulated GRBL, 9 of them with whole jobs. Those 17 passed 3 times in a row.
 - **The random test** runs 10,000 sequences. It found no line after a stop, no more than 127 unanswered bytes, and no job that did not end.
   It failed once: the test looked at the result while the connection was still delivering its last event. The test now waits; the code was right.
+- **First run on Linux** (GitHub, commit `827b52d`): 313 of 314 passed. `StopThreeTimes` ended with the warning that the position may be wrong. The
+  cause was the simulator, not the port. After the last step, GRBL waits 25 ms (`$1`) in an interrupt. The simulator slept 25 times there, which
+  stopped its clock. On a busy computer that took more than 500 ms, so the runner rightly stopped waiting for `Hold:0`. The simulator now moves its
+  clock forward instead. The 500 ms in `JobRunner.cs` are unchanged.
 - **Deliberate mistakes:** 19 in scratch copies of the code. 17 were found by a test. The other two change nothing, because another line has the same effect.
 - **`sailfish_point.nc` complete:** `Completed`, back at X0 Y0, laser output 0, no error.
 - **Position and origin:** every row of the table of simulated cases passes. "Stop at 10 places" became 5 places, each directly and after a pause.

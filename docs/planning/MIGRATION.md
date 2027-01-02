@@ -4,7 +4,7 @@
 
 ## Handoff
 
-- **Next action:** run the tests of Phase 05 on Linux, in the workflow, after a push. Then Phase 06,
+- **Next action:** run the tests of Phase 05 on Linux again, in the workflow, after the simulator fix is pushed. Then Phase 06,
   `docs/planning/phases/06-connection-and-operation.md`, when the project owner asks for it.
 - **To confirm:** the recommended decisions R12 and R13 in `ROADMAP.md`, each before the phase named there.
 - **Target machine:** Genmitsu Cubiko with the 5.5 W laser attachment; see `ROADMAP.md`.
@@ -71,7 +71,9 @@ Newest first. Each entry gives the objective, files changed, results and decisio
 - **Dependencies added:** none.
 - **Results:** 132 new tests passed. The tests with the simulated GRBL passed 3 times in a row. Details and differences from the plan are in
   `docs/planning/phases/05-job-control.md`, section *Result*.
-- **Not tested:** Linux, and hardware. No machine was connected and no real port was opened.
+- **First run on Linux:** 1 of 314 tests failed, because the clock of the simulator stopped on a busy computer. Fixed in
+  `docs/planning/phases/attachments/grbl-sim-fixes.patch`; not yet run on Linux.
+- **Not tested:** hardware. No machine was connected and no real port was opened.
 
 ### 2027-01-01 — Phase 04: Controller protocol (one open point)
 
