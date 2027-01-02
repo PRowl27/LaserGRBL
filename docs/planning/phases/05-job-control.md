@@ -260,6 +260,17 @@ Steps 1 to 8 are done, on macOS, 2027-01-01. **Nothing was tested on hardware:**
   cause was the simulator, not the port. After the last step, GRBL waits 25 ms (`$1`) in an interrupt. The simulator slept 25 times there, which
   stopped its clock. On a busy computer that took more than 500 ms, so the runner rightly stopped waiting for `Hold:0`. The simulator now moves its
   clock forward instead. The 500 ms in `JobRunner.cs` are unchanged.
+- **Second run on GitHub** (commit `52bb65b`): Linux and Windows passed, macOS failed. Its log was not read. Runs on a Mac with little processor time
+  and a stress test found four more faults, all in the simulator, which runs GRBL's main program and its interrupts on two processors:
+
+  | Fault | Effect | Now |
+  |---|---|---|
+  | The wait after an alarm was 500 short sleeps | The greeting came after up to 25 s instead of 0.5 s | Waits for the simulated clock |
+  | Interrupts were switched on before the written bytes were visible (ARM only) | A line was garbled or lost | Memory barrier |
+  | The main program could see a step interrupt half done | Parts of a movement were left out, without an error | No interrupts while segments are prepared |
+  | The main program got no time to prepare the next segment | `Idle` in the middle of a movement, or GRBL waited forever | The step waits for it |
+
+  None of these can happen on the controller, which has one processor.
 - **Deliberate mistakes:** 19 in scratch copies of the code. 17 were found by a test. The other two change nothing, because another line has the same effect.
 - **`sailfish_point.nc` complete:** `Completed`, back at X0 Y0, laser output 0, no error.
 - **Position and origin:** every row of the table of simulated cases passes. "Stop at 10 places" became 5 places, each directly and after a pause.

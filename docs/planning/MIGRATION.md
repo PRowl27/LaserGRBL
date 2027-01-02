@@ -1,10 +1,10 @@
 # Migration log
 
-**Status:** Phases 01, 02A, 02B, 02C and 03 complete. Phase 04 works on macOS and Linux and has one open point. Phase 05 works in simulation on macOS. All later phases are planned in `ROADMAP.md`.
+**Status:** Phases 01, 02A, 02B, 02C and 03 complete. Phase 04 works on macOS and Linux and has one open point. Phase 05 works in simulation on macOS and Linux. All later phases are planned in `ROADMAP.md`.
 
 ## Handoff
 
-- **Next action:** run the tests of Phase 05 on Linux again, in the workflow, after the simulator fix is pushed. Then Phase 06,
+- **Next action:** see whether the workflow passes on macOS too, after the simulator fixes are pushed. Then Phase 06,
   `docs/planning/phases/06-connection-and-operation.md`, when the project owner asks for it.
 - **To confirm:** the recommended decisions R12 and R13 in `ROADMAP.md`, each before the phase named there.
 - **Target machine:** Genmitsu Cubiko with the 5.5 W laser attachment; see `ROADMAP.md`.
@@ -71,8 +71,9 @@ Newest first. Each entry gives the objective, files changed, results and decisio
 - **Dependencies added:** none.
 - **Results:** 132 new tests passed. The tests with the simulated GRBL passed 3 times in a row. Details and differences from the plan are in
   `docs/planning/phases/05-job-control.md`, section *Result*.
-- **First run on Linux:** 1 of 314 tests failed, because the clock of the simulator stopped on a busy computer. Fixed in
-  `docs/planning/phases/attachments/grbl-sim-fixes.patch`; not yet run on Linux.
+- **First runs on GitHub:** 1 of 314 tests failed on Linux, because the clock of the simulator stopped on a busy computer. With that fixed, Linux and
+  Windows passed with commit `52bb65b` and macOS failed. Four more faults of the simulator are fixed since then in
+  `docs/planning/phases/attachments/grbl-sim-fixes.patch`; not yet run on GitHub. They are listed in the plan of the phase.
 - **Not tested:** hardware. No machine was connected and no real port was opened.
 
 ### 2027-01-01 — Phase 04: Controller protocol (one open point)
