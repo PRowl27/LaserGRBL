@@ -1,3 +1,17 @@
+diff --git a/Makefile b/Makefile
+index 9350656..6f0d863 100644
+--- a/Makefile
++++ b/Makefile
+@@ -66,6 +66,9 @@ gvalidate: $(GRBL_VAL_OBJECTS)
+ ../planner.o: ../planner.c
+ 	$(COMPILE) -include planner_inject_accessors.c -c $< -o $@
+ 
++../stepper.o: ../stepper.c
++	$(COMPILE) -include stepper_hooks.h -c $< -o $@
++
+ ../serial.o: ../serial.c
+ 	$(COMPILE) -include serial_hooks.h -c $< -o $@
+ 
 diff --git a/avr/eeprom.c b/avr/eeprom.c
 index f6494df..9d4154b 100644
 --- a/avr/eeprom.c
@@ -19,37 +33,79 @@ index f6494df..9d4154b 100644
  
  
 diff --git a/avr/interrupt.c b/avr/interrupt.c
-index bf66458..1628d06 100644
+index bf66458..2f4af3f 100644
 --- a/avr/interrupt.c
 +++ b/avr/interrupt.c
-@@ -32,8 +32,16 @@ isr_fp ovf_vect[6]={0};
+@@ -32,11 +32,52 @@ isr_fp ovf_vect[6]={0};
  isr_fp wdt_vect = 0;
  isr_fp pc_vect = 0;
  
+-void sei() {io.sreg|=SEI;}
+-void cli() {io.sreg&=~SEI;}
+-
+-
+-
 +/* changed: cli() really keeps interrupts out, as on the controller.
 +   The interrupt thread holds the lock while a handler runs and starts one only if SEI is set. */
 +#include <pthread.h>
 +static pthread_mutex_t irq_lock = PTHREAD_MUTEX_INITIALIZER;
 +static __thread int in_irq = 0;
-+int sim_irq_enter(void) { pthread_mutex_lock(&irq_lock); if (io.sreg&SEI) { in_irq=1; return 1; } pthread_mutex_unlock(&irq_lock); return 0; }
++static volatile int irq_waiting = 0; /* an interrupt could not start yet */
++int sim_irq_enter(void) {
++  irq_waiting=1;
++  pthread_mutex_lock(&irq_lock);
++  if (io.sreg&SEI) { in_irq=1; irq_waiting=0; return 1; }
++  pthread_mutex_unlock(&irq_lock);
++  return 0;
++}
 +void sim_irq_leave(void) { in_irq=0; pthread_mutex_unlock(&irq_lock); }
 +int sim_in_irq(void) { return in_irq; }
- void sei() {io.sreg|=SEI;}
--void cli() {io.sreg&=~SEI;}
++/* changed: everything that was written before must be visible to the other thread before interrupts are on again. ARM needs to be told. */
++volatile uint8_t *sim_sreg(void) { __atomic_thread_fence(__ATOMIC_SEQ_CST); return &io.sreg; }
++void sei() { __atomic_thread_fence(__ATOMIC_SEQ_CST); io.sreg|=SEI; }
 +void cli() { if (in_irq) return; pthread_mutex_lock(&irq_lock); io.sreg&=~SEI; pthread_mutex_unlock(&irq_lock); }
- 
- 
- 
-@@ -118,7 +126,7 @@ void timer_interrupts() {
++
++
++
++/* changed: on the controller, the main program never sees a step interrupt half done. Here it could see segment_buffer_tail
++   before it goes back to 0, and then it overwrote segments that were not carried out yet. So no interrupts while segments are
++   prepared. Some loops do nothing else, so an interrupt that had to wait goes first.
++   The controller's main program also comes here in time for the next segment. Here it may get no time for a while. GRBL would then
++   run out of segments and say Idle in the middle of a movement. So with no segments, a step waits until this has run once more. */
++int sim_no_segments(void);
++static volatile int prepared = 0;
++static int step_has_to_wait(void) {
++  if (!prepared && sim_no_segments()) return 1;
++  prepared = 0;
++  return 0;
++}
++#include <sched.h>
++void orig_st_prep_buffer(void);
++void st_prep_buffer(void) {
++  uint8_t enabled = io.sreg & SEI;
++  while (enabled && irq_waiting) { sched_yield(); }
++  cli();
++  orig_st_prep_buffer();
++  __atomic_thread_fence(__ATOMIC_SEQ_CST);
++  prepared = 1;
++  if (enabled) { sei(); }
++}
++
+ int16_t sim_scaling[8]={0,1,8,64,256,1024,1,1}; //clock scalars
+ //Timer/Counter modes:  these are incomplete, but enough for this application
+ enum sim_wgm_mode {
+@@ -118,8 +159,8 @@ void timer_interrupts() {
      if ((io.timsk[i]&(1<<SIM_OCC)) && io.tcnt[i]==(io.ocrc[i]&bitmask)) io.tifr[i]|=(1<<SIM_OCC);
  
      //call any triggered interupts
 -    if (ien && io.tifr[i]) {
+-      if (compa_vect[i] && (io.tifr[i]&(1<<SIM_OCA))) {
 +    if (io.tifr[i] && sim_irq_enter()) {
-       if (compa_vect[i] && (io.tifr[i]&(1<<SIM_OCA))) {
++      if (compa_vect[i] && (io.tifr[i]&(1<<SIM_OCA)) && !(i==1 && step_has_to_wait())) {
         compa_vect[i]();
         io.tifr[i]&=~(1<<SIM_OCA);
-@@ -132,6 +140,7 @@ void timer_interrupts() {
+        //TODO: insert port_monitor call here
+@@ -132,6 +173,7 @@ void timer_interrupts() {
         ovf_vect[i]();
         io.tifr[i]&=~(1<<SIM_TOV);
        }
@@ -57,6 +113,20 @@ index bf66458..1628d06 100644
      }
     }
    }
+diff --git a/avr/io.h b/avr/io.h
+index 5dea8c4..66b6f7b 100644
+--- a/avr/io.h
++++ b/avr/io.h
+@@ -223,7 +223,8 @@ volatile extern io_sim_t io;
+ #define JTRF 4
+ 
+ //Interrupt Status
+-#define SREG io.sreg
++volatile uint8_t *sim_sreg(void); /* changed, see interrupt.c */
++#define SREG (*sim_sreg())
+ 
+ 
+ 
 diff --git a/platform_LINUX.c b/platform_LINUX.c
 index 426d6c3..41126b2 100644
 --- a/platform_LINUX.c
@@ -138,11 +208,23 @@ index b56d39e..728d6d5 100644
  #define serial_read orig_serial_read
 +#define serial_write orig_serial_write
  
+diff --git a/stepper_hooks.h b/stepper_hooks.h
+new file mode 100644
+index 0000000..37f8a1b
+--- /dev/null
++++ b/stepper_hooks.h
+@@ -0,0 +1,6 @@
++/* added: see st_prep_buffer() in avr/interrupt.c */
++#include <stdint.h>
++#define st_prep_buffer orig_st_prep_buffer
++static volatile uint8_t segment_buffer_tail;
++static uint8_t segment_buffer_head;
++int sim_no_segments(void) { return segment_buffer_head == segment_buffer_tail; }
 diff --git a/util/delay.c b/util/delay.c
-index e151849..4147694 100644
+index e151849..1d87067 100644
 --- a/util/delay.c
 +++ b/util/delay.c
-@@ -24,7 +24,11 @@
+@@ -24,8 +24,18 @@
  #include "platform.h"
  #include "../simulator.h"
  
@@ -150,7 +232,15 @@ index e151849..4147694 100644
 +   Sleeping there stops the clock, on a busy computer for more than half a second, and GRBL cannot answer. */
 +int sim_in_irq(void);
  void _delay_ms(int i) {
+-  platform_sleep(i*1000/sim.speedup);
 +  if (sim_in_irq()) { sim.masterclock += (uint64_t)i*(F_CPU/1000); return; }
-   platform_sleep(i*1000/sim.speedup);
++  /* On the main thread, wait for the simulated clock. GRBL makes long waits of many short ones (500 x 1 ms after an alarm).
++     Each one that takes too long is made up for by the next ones, so that the sum is right. */
++  static uint64_t due = 0;
++  volatile uint64_t *now = &sim.masterclock;
++  if (*now > due + F_CPU/20) { due = *now; } /* more than 50 ms later: a new wait */
++  due += (uint64_t)i*(F_CPU/1000);
++  while (*now < due) { platform_sleep(100); }
  }
  
+ void _delay_us(int i) {
