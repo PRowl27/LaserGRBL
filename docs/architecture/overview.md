@@ -1,13 +1,13 @@
 # Architecture overview
 
-**Status:** updated 2027-01-01 with Phase 04. Evidence is in `docs/planning/PORTING_AUDIT.md`.
+**Status:** updated 2027-01-01 with Phase 05. Evidence is in `docs/planning/PORTING_AUDIT.md`.
 
 ## Current architecture
 
 The original application is a single WinForms project on .NET Framework 4.0. The native port is a separate
 solution, `lasergrbl-native/lasergrbl-native.slnx`. Its `Core` project contains the G-code parser and file analysis,
 migrated from the original in Phase 02B. Since Phase 02C it reads G-code as GRBL 1.1h does. `Desktop` is a viewer for G-code files (Phase 03). `Protocol`
-connects to a GRBL controller over any stream (Phase 04); nothing uses it yet. `Serial` and `Imaging` are still empty.
+connects to a GRBL controller over any stream (Phase 04) and runs jobs (Phase 05); no window uses it yet. `Serial` and `Imaging` are still empty.
 
 The original:
 
@@ -63,6 +63,9 @@ Values that the original reads from application settings are parameters here.
 | `GrblLine` | The rules for a line that is sent |
 | `GrblConnection` | Connecting, sending, matching the answers, status queries |
 | `GrblTexts` | The meaning of error, alarm and setting numbers |
+| `JobCheck`, `JobIssue` | What blocks a job, and what the user should know before it |
+| `JobRunner`, `JobProgress` | Sends a file, pauses, resumes, stops, and restores the origin. The only class that sends a file. |
+| `PowerScale` | What GRBL makes of an `S` value, with `$30` and `$31` |
 
 None of it is from the original, except the tables in `CSV/`. In the original, `GrblCore` does all of this together with the user interface.
 
@@ -127,6 +130,5 @@ screen worked in a test. The project owner confirmed the application on macOS.
 
 Recommendations and their reasons are in the table in `docs/planning/ROADMAP.md`:
 
-- **Behavior on errors, stop and laser mode:** R5 to R9, before Phase 05.
 - **Serial library and settings file:** R4 and R10, before Phase 06.
 - **SVG reader:** R12, before Phase 08.

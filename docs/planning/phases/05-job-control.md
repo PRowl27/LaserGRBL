@@ -1,6 +1,6 @@
 # Phase 05 — Job control
 
-**Status:** pending. **Needs:** 04. **Revised 2027-01-01:** power limits, and position and origin after pause, reset and stop. New
+**Status:** works in simulation on macOS. Not run on Linux yet. **Needs:** 04. **Revised 2027-01-01:** power limits, and position and origin after pause, reset and stop. New
 choices: R16 and R17 in the [roadmap](../ROADMAP.md#decisions).
 
 ## Objective
@@ -249,18 +249,49 @@ the original in `MIGRATION.md`.
 | Simulator process ended in the middle | `Failed` within 1 s |
 | `$32=0` | Start is refused |
 
+## Result
+
+Steps 1 to 8 are done, on macOS, 2027-01-01. **Nothing was tested on hardware:** no machine was connected and no real port was opened.
+
+- **314 tests in `Protocol.Tests` passed,** 132 of them new. 17 use the simulated GRBL, 9 of them with whole jobs. Those 17 passed 3 times in a row.
+- **The random test** runs 10,000 sequences. It found no line after a stop, no more than 127 unanswered bytes, and no job that did not end.
+  It failed once: the test looked at the result while the connection was still delivering its last event. The test now waits; the code was right.
+- **Deliberate mistakes:** 19 in scratch copies of the code. 17 were found by a test. The other two change nothing, because another line has the same effect.
+- **`sailfish_point.nc` complete:** `Completed`, back at X0 Y0, laser output 0, no error.
+- **Position and origin:** every row of the table of simulated cases passes. "Stop at 10 places" became 5 places, each directly and after a pause.
+
+What the plan left open or that was done differently:
+
+| Subject | Now |
+|---|---|
+| End of the job | If the file selects another coordinate system or ends with `M2` or `M30`, the footer also has the system of the start: `G90G21G55`. Otherwise `G0 X0 Y0` would go to another origin, because `M2` goes back to `G54`. |
+| Start | The first line of the header waits for `$G` **and** for a new status. So an origin that was set just before the start is the one that is restored. |
+| A machine button resumes a paused job | The job goes on. Without more lines, the laser could stay on with `M3` when the buffer is empty. |
+| `~` was lost | After 2 s, the job is `Paused` again. It is never sent twice for one Resume. |
+| Pause or Stop just after Resume | A status from before the resume can still say `Hold:0`. It does not count for 250 ms. |
+| `PositionDoubtful` | Part of `ControllerState`, so that the checks and the window see it. Homing ends it, and a single `G92` or `G10 L20` with X and Y. A `G92` in a file does not. |
+| The user sets another origin before the old one is restored | The old one is forgotten |
+| Reset without a job | The phase is `Stopping` for a moment and then the same as before |
+| Stop or Reset that ends in `Alarm` | `Failed` |
+| Controller does not answer, or restarts by itself | Nothing is sent later either: the origin is not restored |
+| `GrblFile` | Also has `LineNumbers`, `Powers`, `MaxFeed` and `ControllerLines`, found while loading |
+| R17 | The choice is one line: `MayRestore` in `JobRunner.cs` |
+
+**Observed in the simulated GRBL:** after a pause, the laser is switched on with the first 0.01 s of the next movement, before the first step. During the
+pause itself it was off in every run.
+
 ## Acceptance criteria
 
-- [ ] All tests pass; the ones with the simulator were really run on macOS, 3 times in a row.
-- [ ] No code path sends a line without the start checks, except single commands that the user gives.
+- [x] All tests pass; the ones with the simulator were really run on macOS, 3 times in a row.
+- [x] No code path sends a line without the start checks, except single commands that the user gives.
 - [x] The project owner has confirmed R5 to R9 and R16.
 - [x] The project owner has decided R17: restore always, provisionally.
-- [ ] Position and origin: every row above passes, or the report names it.
-- [ ] The report says that nothing was tested on hardware.
+- [x] Position and origin: every row above passes, or the report names it.
+- [x] The report says that nothing was tested on hardware.
 
 ## Traps
 
 - Several `!` in a row are harmless. `~` in `Hold:1` can be lost, so wait for `Hold:0`.
 - After `ALARM:1` or `ALARM:2`, GRBL accepts nothing but a reset, and after that `$X` or `$H`.
-- The simulator runs up to 20 times faster than reality. Use its speed factor 1 for tests that measure what happens **during**
+- The simulator carries out about 30 short lines per second, whatever its speed factor, so the sample takes 2 minutes. Use its speed factor 1 for tests that measure what happens **during**
   a pause or a stop.

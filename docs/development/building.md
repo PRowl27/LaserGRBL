@@ -36,7 +36,7 @@ dotnet run --project lasergrbl-native/src/Desktop -- sample_gcode/sailfish_point
 dotnet --info
 ```
 
-Last result: build succeeded for all eight projects with 0 warnings and 0 errors; 637 tests passed, 0 failed (2027-01-01). Eight of them need the
+Last result: build succeeded for all eight projects with 0 warnings and 0 errors; 769 tests passed, 0 failed (2027-01-01). 17 of them need the
 [simulated GRBL](#simulated-grbl) and are skipped if it was not built.
 
 `.github/workflows/tests.yml` runs the same build and tests on macOS, Linux and Windows after a push to `port-to-native` and for pull
@@ -103,8 +103,8 @@ are missing. When calling it from other code under Mono:
 ## Simulated GRBL
 
 GRBL's own 1.1h firmware can run as a normal program, `grbl_sim.exe`. It connects to nothing. Building it needs Git, make, a C compiler and a
-network connection. `Core.Tests` does not need it, because its answers are recorded. Eight tests in `Protocol.Tests` talk to it, and are skipped
-without it.
+network connection. `Core.Tests` does not need it, because its answers are recorded. 17 tests in `Protocol.Tests` talk to it, and are skipped
+without it. With it, all tests take about 2 minutes, because one of them runs the whole sample file.
 
 ```bash
 # Build it into lasergrbl-native/tests/SimulatedGrbl/bin/, which Git ignores

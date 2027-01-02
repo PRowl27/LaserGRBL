@@ -1,17 +1,28 @@
 # Migration log
 
-**Status:** Phases 01, 02A, 02B, 02C and 03 complete. Phase 04 works on macOS and Linux and has one open point. All later phases are planned in `ROADMAP.md`.
+**Status:** Phases 01, 02A, 02B, 02C and 03 complete. Phase 04 works on macOS and Linux and has one open point. Phase 05 works in simulation on macOS. All later phases are planned in `ROADMAP.md`.
 
 ## Handoff
 
-- **Next action:** Phase 05, `docs/planning/phases/05-job-control.md`, when the project
-  owner asks for it.
+- **Next action:** run the tests of Phase 05 on Linux, in the workflow, after a push. Then Phase 06,
+  `docs/planning/phases/06-connection-and-operation.md`, when the project owner asks for it.
 - **To confirm:** the recommended decisions R12 and R13 in `ROADMAP.md`, each before the phase named there.
 - **Target machine:** Genmitsu Cubiko with the 5.5 W laser attachment; see `ROADMAP.md`.
 - **Needed to finish Phase 04:** the text that its controller prints at the start and for `$I` and `$$`, and whether the laser was fitted. The project
   owner does not have the machine available at the moment (2027-01-01).
-- **Migrated so far:** the G-code parser and file analysis. **New:** a viewer for G-code files, and the GRBL connection without a user interface.
+- **Migrated so far:** the G-code parser and file analysis. **New:** a viewer for G-code files, and the GRBL connection and job control without a user interface.
 - No hardware has been connected, and no commands have been sent to a physical GRBL controller.
+
+### Intended differences from the original in jobs
+
+| Subject | Original | Port | Decision |
+|---|---|---|---|
+| `error:n` during a job | Counts it and goes on | Stops | R5 |
+| Stop | Abort lets the buffered moves finish with the laser on | Pause, reset, restore the origin | R6, R17 |
+| `$32=0` | Job starts | Refused | R7 |
+| End of a job | Also moves Z to 0 | `M5`, then X0 Y0 only | R8 |
+| Lines that GRBL refuses, and `$` lines | Sent | The job does not start | R9 |
+| `$30`, `$31` unknown or wrong | Not checked | Refused | R16 |
 
 ### Left out of the migrated files
 
@@ -34,7 +45,7 @@ Checked 2026-12-31 and 2027-01-01 on macOS 27.2, Apple Silicon. Commands are in 
 |---|---|
 | Upstream source | `LaserGRBL/`, `LaserGRBL.Tests/` and `LaserGRBL.sln` are identical to `upstream/master` (`1f9337b`) |
 | Solution build | **Passed**: eight projects, 0 warnings, 0 errors |
-| Tests | **637 passed**, 0 failed, 0 skipped (2027-01-01). 8 of them use the simulated GRBL. |
+| Tests | **769 passed**, 0 failed, 0 skipped (2027-01-01). 17 of them use the simulated GRBL. |
 | Port compared with the original | **Same results** in three languages, on lines that GRBL accepts and without a known defect |
 | Port compared with GRBL 1.1h | **Same first error** on 245 recorded programs |
 | Upstream build, as published | **Failed**: MSB3644, no .NET Framework 4.0 reference assemblies |
@@ -49,6 +60,18 @@ Checked 2026-12-31 and 2027-01-01 on macOS 27.2, Apple Silicon. Commands are in 
 ## Log
 
 Newest first. Each entry gives the objective, files changed, results and decisions.
+
+### 2027-01-01 — Phase 05: Job control (in simulation, on macOS)
+
+- **Objective:** send a whole file, pause, resume and stop it, and handle every failure in the same way.
+- **Added:** `JobCheck.cs`, `JobRunner.cs`, `JobProgress.cs` and `PowerScale.cs` in `lasergrbl-native/src/Protocol/`; `JobCheckTests.cs`, `JobRunnerTests.cs`,
+  `JobRig.cs` and `SimulatedJobTests.cs` in `lasergrbl-native/tests/Protocol.Tests/`.
+- **Changed:** `GrblConnection` sends the lines of a job. `ControllerState` also has the coordinate system, the number of restarts and statuses, and
+  `PositionDoubtful`. `GrblFile` remembers its powers, highest feed rate, line numbers and `$` lines.
+- **Dependencies added:** none.
+- **Results:** 132 new tests passed. The tests with the simulated GRBL passed 3 times in a row. Details and differences from the plan are in
+  `docs/planning/phases/05-job-control.md`, section *Result*.
+- **Not tested:** Linux, and hardware. No machine was connected and no real port was opened.
 
 ### 2027-01-01 — Phase 04: Controller protocol (one open point)
 
